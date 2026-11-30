@@ -47,6 +47,57 @@ public class LayoutTests
         }
     }
 
+    /// <summary>
+    /// D188: in dark mode every icon on every settings page stands out from the card (3:1, WCAG for graphics). A WPF Page
+    /// gives its content the system text colour (black) unless something sets one, so an icon outside a CardControl or a
+    /// badge stayed black on the dark card ("How bold corrections are", the Shortcuts card).
+    /// </summary>
+    [Fact]
+    public void R9_2_d_D188_EveryIconStandsOutInDarkMode()
+    {
+        var problems = new List<string>();
+        WpfApp.Run(app =>
+        {
+            var theme = new GlobalAutocorrect.App.Theme.ThemeService(app);
+            theme.Apply(Wpf.Ui.Appearance.ApplicationTheme.Dark);
+            try
+            {
+                using var s = new FakeServices();
+                var window = new SettingsWindow(s, s, Environment(s), new UpdateTests.FakeUpdates { Available = UpdateTests.Rc2 });
+                window.Navigation.Transition = Wpf.Ui.Animations.Transition.None;
+                window.Navigation.TransitionDuration = 0;
+                using var host = LayoutHost.Of(window, new Size(920, 640), 1.0);
+                string card = GlobalAutocorrect.App.Theme.Palette.Dark.SurfaceCard;
+                foreach (var (name, type) in Pages)
+                {
+                    window.Navigation.Navigate(type);
+                    host.Pump();
+                    var page = LayoutChecks.Descendants(host.Root).OfType<Page>().Single(p => p.GetType() == type);
+                    foreach (var icon in LayoutChecks.Descendants(page).OfType<Wpf.Ui.Controls.SymbolIcon>().Where(i => i.IsVisible))
+                    {
+                        if (icon.Foreground is not System.Windows.Media.SolidColorBrush b) continue;
+                        string hex = Hex(b.Color);
+                        // What it sits on: a button's own fill (a primary button's icon takes its label colour), else the card.
+                        string under = ButtonFill(icon) ?? card;
+                        double ratio = GlobalAutocorrect.App.Theme.ContrastMath.Ratio(hex, under);
+                        if (ratio < 3) problems.Add($"{name}: {icon.Symbol} is {hex} on {under} ({ratio:0.0}:1)");
+                    }
+                }
+            }
+            finally { theme.Apply(Wpf.Ui.Appearance.ApplicationTheme.Light); }
+        });
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+
+        static string Hex(System.Windows.Media.Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+        static string? ButtonFill(DependencyObject d)
+        {
+            for (var p = System.Windows.Media.VisualTreeHelper.GetParent(d); p is not null; p = System.Windows.Media.VisualTreeHelper.GetParent(p))
+                if (p is System.Windows.Controls.Primitives.ButtonBase btn)
+                    return btn.Background is System.Windows.Media.SolidColorBrush { Color.A: > 200 } fill ? Hex(fill.Color) : null;
+            return null;
+        }
+    }
+
     private static void AssertNone(string check)
     {
         var problems = Results.Value.SelectMany(r => r.Problems[check].Select(p => $"{r.Case}: {p}")).ToList();

@@ -35,7 +35,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <ui:SymbolIcon Symbol="TextGrammarWand24" FontSize="20" Margin="0,0,16,0" VerticalAlignment="Center" />
+                    <ui:SymbolIcon Symbol="TextGrammarWand24" Style="{StaticResource CardIcon}" />
                     <StackPanel Grid.Column="1">
                         <TextBlock Style="{StaticResource RowTitle}" Text="How bold corrections are" />
                         <TextBlock Style="{StaticResource RowCaption}" Text="How different a corrected word may be from what you typed." />

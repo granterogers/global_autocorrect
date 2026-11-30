@@ -58,6 +58,17 @@
         <Setter Property="Margin" Value="0,6,0,0" />
     </Style>
 
+    <!--
+        D188: an icon in a card that isn't a CardControl (a Border card). A WPF Page gives its content the system text
+        colour, black, unless something sets one, so without this the icon stayed black on the dark card.
+    -->
+    <Style x:Key="CardIcon" TargetType="ui:SymbolIcon">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="Margin" Value="0,0,16,0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
     <!-- A soft accent-tinted rounded square that holds an icon. -->
     <Style x:Key="IconBadge" TargetType="ContentControl">
         <Setter Property="Width" Value="40" />

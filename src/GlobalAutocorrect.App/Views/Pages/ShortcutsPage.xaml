@@ -17,7 +17,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <ui:SymbolIcon Symbol="Keyboard24" FontSize="20" Margin="0,2,16,0" VerticalAlignment="Top" />
+                    <ui:SymbolIcon Symbol="Keyboard24" Style="{StaticResource CardIcon}" Margin="0,2,16,0" VerticalAlignment="Top" />
                     <StackPanel Grid.Column="1">
                         <TextBlock Style="{StaticResource RowTitle}" Text="{Binding Title}" />
                         <TextBlock Style="{StaticResource RowCaption}" Text="{Binding Description}" />
