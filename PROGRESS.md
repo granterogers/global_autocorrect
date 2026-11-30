@@ -237,3 +237,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D184 (8.6):** settings.json no longer saves the worked-out `NextWordShare`; a test checks only settings that load back are saved.
 - **D185 (4.8.c):** a fix deleted (Ctrl+Backspace, a selection, a click) and its word typed back in its place within 5 minutes is not made again and the word is learnt; the same typo elsewhere is still fixed. 4 tests.
 - **D186 (11.1.a):** fast check 70 s -> 19 s (the D148 simulations side by side, the four test projects at once). brain-eval.ps1's verdict fixed.
+- **D187 — v2.0.0:** the 1.x line (v1.0.0 to v1.54.0) closed out as 2.0 at the user's request, before the next major change. Same code as v1.54.0 (gated); next code push is v2.1.0.

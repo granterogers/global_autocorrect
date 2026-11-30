@@ -388,12 +388,13 @@ public sealed class WindowsLayerTests
     {
         int ex = 0;
         bool visibleAfterShow = false, hiddenAfterHide = false;
-        nint fgBefore = GetForegroundWindow(), fgAfter = 0;
+        nint fgAfter = 0, overlay = 0;
         var t = new Thread(() =>
         {
             var o = new SuggestionOverlay(System.Windows.Media.Brushes.Gray);
             o.ShowAt("test", (-32000, -32000, 1, 16));   // off-screen: nothing flashes on the user's desktop
-            ex = GetWindowLongW(new System.Windows.Interop.WindowInteropHelper(o).Handle, -20);
+            overlay = new System.Windows.Interop.WindowInteropHelper(o).Handle;
+            ex = GetWindowLongW(overlay, -20);
             fgAfter = GetForegroundWindow();
             visibleAfterShow = o.IsVisible;
             o.HideSuggestion();
@@ -406,7 +407,10 @@ public sealed class WindowsLayerTests
         Assert.True((ex & 0x20) != 0, "WS_EX_TRANSPARENT (click-through)");
         Assert.True((ex & 0x8000000) != 0, "WS_EX_NOACTIVATE");
         Assert.True((ex & 0x80) != 0, "WS_EX_TOOLWINDOW (not in Alt+Tab)");
-        Assert.Equal(fgBefore, fgAfter);   // showing it never takes focus
+        // Showing it never takes focus: the foreground isn't the overlay. (D187: not "the same window as before": since the
+        // fast check runs the test projects at once (D186), another project's window can take the foreground meanwhile.)
+        Assert.NotEqual(0, overlay);
+        Assert.NotEqual(overlay, fgAfter);
         Assert.True(visibleAfterShow, "shown");
         Assert.True(hiddenAfterHide, "the suggestion really disappears (7.5)");
     }

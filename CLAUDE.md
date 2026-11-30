@@ -59,5 +59,6 @@ Core tests only: `dotnet test tests/GlobalAutocorrect.Core.Tests`
 - Models and llama.cpp zips are cached outside the repo in `%LOCALAPPDATA%\GlobalAutocorrect\cache` (11.4).
 - Pinned versions are in PLAN.md section "Pinned versions". Don't upgrade during the build (2.4.c).
 - Push with plain `git push` (the user's version hook reads the first word after `push` as the remote).
-- Don't create version tags by hand; the push hook does it. v1.0.0 was the one approved exception (D86).
+- Don't create version tags by hand; the push hook does it. The approved exceptions: v1.0.0 (D86) and v2.0.0 (D187),
+  each tagged before main was pushed so the hook left it alone. A new major only when the user asks for one.
 - The version a build carries is the tag on its commit (`scripts/version.ps1`), never edited in the project file.
