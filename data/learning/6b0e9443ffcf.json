@@ -18,14 +18,14 @@
       "NextTaken": 0
     },
     "claude": {
-      "Writes": 155.7,
-      "VerifyFailures": 5.7,
+      "Writes": 187.7,
+      "VerifyFailures": 6.7,
       "Stuck": 0.4,
       "Undos": 1.3,
       "ArrowFailures": 1.61,
       "RetypeFailures": 1.73,
       "LineFailures": 0.81,
-      "PlaceFailures": 0.59,
+      "PlaceFailures": 1.59,
       "EnterSends": 0,
       "PlaceRefusals": 0,
       "SuggestShown": 0,
@@ -34,7 +34,7 @@
       "NextTaken": 0
     },
     "msedge": {
-      "Writes": 106.6,
+      "Writes": 119.6,
       "VerifyFailures": 9.8,
       "Stuck": 1.4,
       "Undos": 0.9,
@@ -50,7 +50,7 @@
       "NextTaken": 0
     },
     "msedgewebview2": {
-      "Writes": 43.5,
+      "Writes": 46.5,
       "VerifyFailures": 1.9,
       "Stuck": 8.2,
       "Undos": 0,
@@ -82,7 +82,7 @@
       "NextTaken": 0
     },
     "searchhost": {
-      "Writes": 1.1,
+      "Writes": 2.1,
       "VerifyFailures": 0.4,
       "Stuck": 0,
       "Undos": 0,
@@ -98,7 +98,7 @@
       "NextTaken": 0
     },
     "whatsapp.root": {
-      "Writes": 83.7,
+      "Writes": 106.7,
       "VerifyFailures": 2.9,
       "Stuck": 0,
       "Undos": 1.7,
