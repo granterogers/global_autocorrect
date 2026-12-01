@@ -52,10 +52,10 @@ public static uint IdleMs() { var i = new LASTINPUTINFO(); i.cbSize = 8; GetLast
     finally {
         if ($wasRunning -and -not (Get-Process GlobalAutocorrect -ErrorAction SilentlyContinue)) { Start-Process $installed }
     }
-    # Not $o/$n: PowerShell names ignore case, so $n is the [int]$N parameter and can't hold the scores (D186).
-    $was = $scores.old; $now = $scores.new
-    "brain-eval (tuning set): errors fixed {0:P1} -> {1:P1}; false edits {2:P2} -> {3:P2}" -f $was.errorsFixedRate, $now.errorsFixedRate, $was.falseEditRate, $now.falseEditRate
-    if ($now.errorsFixedRate -lt $was.errorsFixedRate - 0.005 -or $now.falseEditRate -gt $was.falseEditRate + 0.002) { "brain-eval: FAIL, the new brain scores worse: don't push it"; exit 1 }
+    # Names no parameter has: PowerShell ignores case, so $n would be [int]$N and $now the -Now switch (D186, D191).
+    $mainScore = $scores.old; $candidateScore = $scores.new
+    "brain-eval (tuning set): errors fixed {0:P1} -> {1:P1}; false edits {2:P2} -> {3:P2}" -f $mainScore.errorsFixedRate, $candidateScore.errorsFixedRate, $mainScore.falseEditRate, $candidateScore.falseEditRate
+    if ($candidateScore.errorsFixedRate -lt $mainScore.errorsFixedRate - 0.005 -or $candidateScore.falseEditRate -gt $mainScore.falseEditRate + 0.002) { "brain-eval: FAIL, the new brain scores worse: don't push it"; exit 1 }
     "brain-eval: PASS"
 }
 finally { Pop-Location }

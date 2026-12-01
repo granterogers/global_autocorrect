@@ -97,6 +97,54 @@ public sealed class BrowserTests
         }
     }
 
+    /// <summary>
+    /// D191 (user report, LinkedIn: "I sent you en email" not fixed): UI Automation reported the page as focused while the
+    /// caret was in the message box, so the reader took the page's text (earlier messages, pictures as U+FFFC) and the AI
+    /// gave up. With the caret in the box and focus on the page, the box's own text is read.
+    /// </summary>
+    [Fact]
+    public async Task R10_6_D191_WithThePageFocusedTheBoxTheCaretIsInIsRead()
+    {
+        Desk.RequireIdle();
+        var (browser, p, pw) = await Open("pagefocus");
+        try
+        {
+            // No app runs here, so this reader is the first UI Automation client: Chromium builds its accessibility tree
+            // only once one asks (10.6.d), and until then reports its window area as focused.
+            var reader = new GlobalAutocorrect.Windows.Uia.UiaReader(1000);
+            reader.Warm();
+            var seen = new List<string>();
+            int onDocument = 0;
+            foreach (string how in new[] { "root", "iframe" })
+            {
+                Assert.True(await p.EvaluateAsync<bool>($"() => window.caretInBoxFocusOnPage('{how}')"), $"{how}: the page couldn't put the caret in the box with focus on the page");
+                GlobalAutocorrect.Windows.Uia.UiaSnapshot s = reader.Read();
+                int focusedType = 0;
+                for (int i = 0; i < 10; i++)
+                {
+                    await Task.Delay(500, TestContext.Current.CancellationToken);
+                    focusedType = reader.Automation.GetFocusedElement()?.CurrentControlType ?? 0;
+                    s = reader.Read();
+                    if (focusedType == 50030) break;   // UIA_DocumentControlTypeId: the page itself has focus
+                }
+                seen.Add($"{how}: focused type {focusedType}, read {s.Status} on '{s.ControlType}'");
+                if (focusedType != 50030) continue;   // this way didn't give the page focus here
+                onDocument++;
+                Assert.True(s.CaretKnown, $"{how}: status {s.Status} on '{s.ControlType}'");
+                string before = GlobalAutocorrect.Core.Targets.TextNorm.Normalise(s.Before);
+                Assert.DoesNotContain("speak soon", before);   // not the page around the box
+                Assert.DoesNotContain('￼', before);
+                Assert.EndsWith("I sent you en email", before.TrimEnd());
+            }
+            Assert.True(onDocument > 0, "no way of setting it up gave the page (document) focus: " + string.Join("; ", seen));
+        }
+        finally
+        {
+            await browser.CloseAsync();
+            pw.Dispose();
+        }
+    }
+
     [Fact]
     public async Task R8_3_PasswordFieldsAreNeverTouched()
     {

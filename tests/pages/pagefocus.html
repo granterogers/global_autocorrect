@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>GA test: page focus</title>
+<style>
+body{font:16px "Segoe UI",sans-serif;margin:24px}
+.msg{display:flex;gap:8px;align-items:center;margin:6px 0}
+.msg img{width:24px;height:24px;border-radius:50%;background:#ccc}
+#ed{display:block;width:720px;min-height:80px;padding:8px;border:1px solid #888;outline:none;white-space:pre-wrap;margin-top:12px}
+iframe{width:760px;height:260px;border:1px solid #ccc;margin-top:16px}
+</style></head>
+<body>
+<!-- D191: like LinkedIn's messaging: earlier messages with pictures above the box being typed in. -->
+<ul aria-label="Messages" style="list-style:none;padding:0">
+  <li class="msg" tabindex="0"><img alt="James" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><span>Thanks for the call earlier, speak soon !</span></li>
+  <li class="msg" tabindex="0"><img alt="Grant" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><span>Will send the details over today.</span></li>
+</ul>
+<div id="ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Write a message" spellcheck="false"></div>
+<!-- The same, in a frame of its own (LinkedIn's messaging can sit in one). -->
+<iframe id="f" title="Messaging" srcdoc='<!doctype html><html lang="en-GB"><body style="font:16px Segoe UI,sans-serif">
+<ul style="list-style:none;padding:0"><li><img alt="James" width="24" height="24" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="> Thanks for the call earlier, speak soon !</li></ul>
+<div id="ed" contenteditable="true" role="textbox" aria-label="Write a message" style="border:1px solid #888;min-height:60px;padding:6px"></div></body></html>'></iframe>
+<script>
+const ed = document.getElementById('ed');
+window.getText = () => ed.innerText;
+function caretAtEnd(doc, box) {
+  box.innerHTML = '<p>Hi James</p><p>I sent you en email</p>';
+  box.focus();
+  const r = doc.createRange();
+  r.selectNodeContents(box.lastChild); r.collapse(false);
+  const s = doc.getSelection(); s.removeAllRanges(); s.addRange(r);
+  return s;
+}
+// The caret at the end of the box's text, then focus on the page (the document), not the box: what UI Automation
+// reported on LinkedIn while the user was typing in its message box. Two ways to get there.
+window.caretInBoxFocusOnPage = (how) => {
+  if (how === 'iframe') {
+    const doc = document.getElementById('f').contentDocument, box = doc.getElementById('ed');
+    const s = caretAtEnd(doc, box);
+    box.blur();
+    document.getElementById('f').contentWindow.focus();   // the frame's document focused, no element in it
+    return doc.activeElement === doc.body && s.rangeCount === 1 && box.contains(s.anchorNode);
+  }
+  const s = caretAtEnd(document, ed);
+  document.documentElement.tabIndex = -1;                 // the page's root element focused: the document
+  document.documentElement.focus();
+  return document.activeElement === document.documentElement && s.rangeCount === 1 && ed.contains(s.anchorNode);
+};
+ed.focus();
+</script>
+</body></html>

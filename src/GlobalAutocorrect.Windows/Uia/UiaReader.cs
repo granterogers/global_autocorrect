@@ -109,6 +109,30 @@ public sealed class UiaReader
             }
             if (caret is null) return UiaSnapshot.Fail(ReadStatus.NoTextPattern, pid, proc, type);
 
+            // D191 (user report, LinkedIn: "I sent you en email" not fixed; the log showed reads of 100-400 characters with
+            // embedded objects while 3-8 had been typed, 20 times in two weeks in Edge): UI Automation can report the page
+            // (or a message in it) as focused while the caret is in a text box on it. Read that text box, not the page
+            // around it. A page that is itself the editor (an iframe editor's document) has no text box above the caret,
+            // so it is read as before.
+            if (el.CurrentControlType != EditControlTypeId && FieldHolding(caret, el) is { } field)
+            {
+                el = field;
+                type = el.CurrentLocalizedControlType ?? "";
+                if (el.CurrentIsPassword != 0) return UiaSnapshot.Fail(ReadStatus.Password, pid, proc, type);   // 8.3
+                p2 = el.GetCurrentPattern(TextPattern2Id);
+                p1 = el.GetCurrentPattern(TextPatternId);
+                caret = (p2 as IUIAutomationTextPattern2)?.GetCaretRange(out _);
+                source = "TextPattern2";
+                if (caret is null && p1 is IUIAutomationTextPattern ftp && ftp.GetSelection() is { Length: 1 } fsel
+                    && fsel.GetElement(0) is var fr
+                    && fr.CompareEndpoints(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, fr, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End) == 0)
+                {
+                    caret = fr;
+                    source = "Selection";
+                }
+                if (caret is null) return UiaSnapshot.Fail(ReadStatus.CaretUnknown, pid, proc, type);   // never the page's text instead
+            }
+
             var before = caret.Clone();
             before.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Character, -beforeChars);
             var after = caret.Clone();
@@ -299,6 +323,29 @@ public sealed class UiaReader
     /// </summary>
     private static bool IsUiaFailure(Exception e) => e is COMException or TimeoutException or UnauthorizedAccessException
         or InvalidOperationException or ArgumentException or InvalidCastException or NullReferenceException;
+
+    private const int EditControlTypeId = 50004;   // UIA_EditControlTypeId: a text box, Chromium's role="textbox" too
+
+    /// <summary>
+    /// D191: the text box that holds <paramref name="caret"/>, when it is inside <paramref name="focused"/> but isn't it
+    /// (the page reported as focused while the caret is in a box on it). Null when no text box encloses the caret.
+    /// </summary>
+    private IUIAutomationElement? FieldHolding(IUIAutomationTextRange caret, IUIAutomationElement focused)
+    {
+        try
+        {
+            var walker = _uia.ControlViewWalker;
+            var e = caret.GetEnclosingElement();
+            for (int depth = 0; e is not null && depth < 12; depth++)
+            {
+                if (_uia.CompareElements(e, focused) != 0) return null;   // up to the focused element: no box in between
+                if (e.CurrentControlType == EditControlTypeId && e.GetCurrentPattern(TextPatternId) is not null) return e;
+                e = walker.GetParentElement(e);
+            }
+        }
+        catch (Exception ex) when (IsUiaFailure(ex)) { }
+        return null;
+    }
 
     /// <summary>D88: the window either side of the caret, kept to the field's own text (<see cref="CaretWindow"/>).</summary>
     private static (string, string) InField(IUIAutomationTextRange caret, IUIAutomationTextPattern? pattern, string b, string a, int beforeChars, int afterChars)

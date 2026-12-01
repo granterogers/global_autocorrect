@@ -241,3 +241,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D188 (9.2.d):** icons in Border cards (Clean-up's boldness card, the Shortcuts card) no longer black in dark mode (`CardIcon` style); a test checks every settings page's icons in dark mode.
 - **D189 (4.8.c):** a cleared message typed again is no longer taken as fixes rejected (D185 only counts a word whose text before it wasn't retyped). 2 tests.
 - **D190 (4.5.a):** a slip in a two-letter word the model turns into a function word is accepted ("en email" → "an email"; LinkedIn report). `Rules.ShortFunctionWordSlip`. 1 test.
+- **D191 (10.6):** with the page reported as focused but the caret in a text box on it (LinkedIn), the box is read, not the page around it. E2E test on a LinkedIn-like page.
