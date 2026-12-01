@@ -93,6 +93,7 @@ Switches are 1 (on) or 0 (off).
 |---|---|---|---|
 | `Rules.WholeRejectOnProtected` | 0 | 0–1 | 4.5.d as written: a changed number, URL or email refuses the whole correction (D173 turned it off: only that edit is refused) |
 | `Rules.JoinNonWords` | 1 | 0–1 | D173: pieces that aren't words may be joined into one word ("apprectea d." → "appreciated.") |
+| `Rules.ShortFunctionWordSlip` | 1 | 0–1 | D190: a one-letter slip in a two-letter word that isn't common English may become a function word ("en email" → "an email") |
 | `Rules.NoSplitOfValidWord` | 1 | 0–1 | D37: a space never splits a real word ("inorganic" → "in organic") |
 | `Rules.UnitAfterNumber` | 1 | 0–1 | D133: a short known word after a number is a unit, never changed ("10 mins") |
 | `Rules.NoSpellingVariant` | 1 | 0–1 | D133: a correctly spelled word is never swapped for its other spelling ("colour" → "color") |

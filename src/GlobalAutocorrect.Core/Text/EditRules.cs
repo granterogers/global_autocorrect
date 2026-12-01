@@ -324,7 +324,16 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
         // random edits: at most one of them may be an unusual slip.
         bool twoLikelySlips = settings.AcceptLikelyKeyboardSlips && distance == 2
                               && Instant.TypoChannel.TwoSlipLikelihood(a, b) >= Instant.TypoChannel.TwoLikelySlips;
-        bool likelySlips = oneLikelySlip || twoLikelySlips;
+        // D190 (user report, LinkedIn: "I sent you en email" left as typed): in a two-letter word one letter is half of it,
+        // past the closeness bar (three letters and up are under it), so a slip there was refused unless the keys were
+        // neighbours. It is a typo when the word the model gives back is a function word ("an", "is", "it") and the typed
+        // one is neither a function word nor common English. Lower case only: a capitalised one may be a name ("Ed", "Al").
+        // Exactly two letters: a one-letter word keeps D27's neighbouring-key test ("q" → "a" yes, "q" → "I" no).
+        bool shortFunctionSlip = Learning.Tunables.RuleShortFunctionWordSlip.On && distance == 1 && a.Length == 2
+                                 && e.OriginalWords.Count == 1 && e.NewWords.Count == 1 && !char.IsUpper(e.OriginalWords[0][0])
+                                 && Learning.WordLists.Function.Contains(e.NewWords[0])
+                                 && !Learning.WordLists.Function.Contains(e.OriginalWords[0]) && !Learning.WordLists.English.Contains(e.OriginalWords[0]);
+        bool likelySlips = oneLikelySlip || twoLikelySlips || shortFunctionSlip;
         if (!likelySlips && Similarity.NormDist(a, b) > settings.MaxNormalisedDistance) return RejectReason.TooDissimilar;
         // When words are split or merged, the letters must be almost the same; otherwise a long run-together word
         // dilutes the distance and hides a word swap ("stationfor" → "station at").

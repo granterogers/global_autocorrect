@@ -80,6 +80,41 @@ public sealed class MistakeMemoryTests
         Assert.DoesNotContain("teh", h.Personal);
     }
 
+    // D189 (LinkedIn test): clearing the message and typing it again is a new message, not the fixes rejected.
+
+    [Fact]
+    public void R4_8_D189_ClearingTheMessageAndTypingItAgainIsNotARejection()
+    {
+        var h = WithMemory(out var memory, out var learnt);
+        h.Type("Please send teh report ");
+        Assert.Equal("Please send the report ", h.Text);
+        var (select, delete) = h.Ed.SelectBackAndDelete(h.Text.Length);   // the whole message selected and deleted
+        h.Engine.OnInput(select);
+        h.Engine.OnInput(delete);
+        Assert.Equal("", h.Text);
+        h.Type("Please send teh report ");
+        Assert.Equal("Please send the report ", h.Text);   // fixed again: same words, same place, but all typed again
+        Assert.DoesNotContain("typed-back", learnt);
+        Assert.False(memory.IsKnown("teh", "the"));
+        Assert.DoesNotContain("teh", h.Personal);
+    }
+
+    [Fact]
+    public void R4_8_D189_AFixAtTheStartOfTheFieldTypedAgainIsNotARejection()
+    {
+        var h = WithMemory(out var memory, out var learnt);
+        h.Type("teh report is ready ");
+        string first = h.Text;
+        Assert.DoesNotContain("teh", first, StringComparison.OrdinalIgnoreCase);   // fixed the first time
+        var (select, delete) = h.Ed.SelectBackAndDelete(h.Text.Length);
+        h.Engine.OnInput(select);
+        h.Engine.OnInput(delete);
+        h.Type("teh report is ready ");
+        Assert.Equal(first, h.Text);                                                // and the same way again
+        Assert.DoesNotContain("typed-back", learnt);
+        Assert.DoesNotContain("teh", h.Personal);
+    }
+
     [Fact]
     public void R4_8_D185_TypedBackLongAfterTheFixIsFixedAgain()
     {

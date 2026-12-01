@@ -239,3 +239,5 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D186 (11.1.a):** fast check 70 s -> 19 s (the D148 simulations side by side, the four test projects at once). brain-eval.ps1's verdict fixed.
 - **D187 — v2.0.0:** the 1.x line (v1.0.0 to v1.54.0) closed out as 2.0 at the user's request, before the next major change. Same code as v1.54.0 (gated); next code push is v2.1.0.
 - **D188 (9.2.d):** icons in Border cards (Clean-up's boldness card, the Shortcuts card) no longer black in dark mode (`CardIcon` style); a test checks every settings page's icons in dark mode.
+- **D189 (4.8.c):** a cleared message typed again is no longer taken as fixes rejected (D185 only counts a word whose text before it wasn't retyped). 2 tests.
+- **D190 (4.5.a):** a slip in a two-letter word the model turns into a function word is accepted ("en email" → "an email"; LinkedIn report). `Rules.ShortFunctionWordSlip`. 1 test.

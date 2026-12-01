@@ -98,16 +98,25 @@ public sealed class CorrectionEngine
     /// the words as they were before the fix were typed again, recently, right after the same text that was before them:
     /// the same typo typed again somewhere else follows other text, and must not teach the app the typo. The typed record
     /// is checked first; if it restarted too recently to show enough of that text, the field is read once.
+    /// D189 (a test on LinkedIn: the user cleared the message and typed it again, and the first word's capital was
+    /// learnt as unwanted): the text before the words must still be the text from before the fix, not typed again. So a
+    /// fix with nothing before it (the start of a line or field) never counts here, and neither does one whose text
+    /// before it was typed again after the typing session restarted: that is a cleared box and a new message.
     /// </summary>
     private bool TypedBackInItsPlace(CorrectionRecord rec, string typed, int end, ref TextWindow? field)
     {
         if (_d.Clock.NowMs - rec.AtMs > (long)(Learning.Tunables.TypedBackWithinSeconds.Value * 1000)) return false;
         string ctx = TextNorm.Normalise(rec.WordsContext);
         int need = Math.Min(ctx.Length, Learning.Tunables.TypedBackContextChars.Int);
+        if (need == 0) return false;   // D189: nothing before the fix to show it is still in its place
         int start = end - rec.WordsBefore.Length;
-        if (start >= 0 && end <= typed.Length && string.Equals(typed[start..end], rec.WordsBefore, StringComparison.OrdinalIgnoreCase)
-            && Before(TextNorm.Normalise(typed[..start]), whole: false) is { } fromRecord)
-            return fromRecord;
+        if (start >= 0 && end <= typed.Length && string.Equals(typed[start..end], rec.WordsBefore, StringComparison.OrdinalIgnoreCase))
+        {
+            string pre = typed[..start];
+            // D189: the record restarted since the fix and holds text before the words: that text was typed again.
+            if (rec.Generation != Session.Generation && pre.Length > 0) return false;
+            if (Before(TextNorm.Normalise(pre), whole: false) is { } fromRecord) return fromRecord;
+        }
 
         // The typed record restarted after the fix was deleted: what the field shows before the caret decides.
         field ??= Target?.ReadWindow();
@@ -118,11 +127,9 @@ public sealed class CorrectionEngine
         if (at < 0 || f[(at + rec.WordsBefore.Length)..].Any(char.IsLetterOrDigit) || f.Length - (at + rec.WordsBefore.Length) > 3) return false;
         return Before(f[..at], whole: true) ?? false;
 
-        // True or false when the text before the words shows enough to say; null when it is too short to tell. The typed
-        // record may have restarted anywhere, so only the field (whole) can show the words begin a line.
+        // True or false when the text before the words shows enough to say; null when the typed record is too short to tell.
         bool? Before(string pre, bool whole)
         {
-            if (need == 0) return pre.Length > 0 && pre[^1] == '\n' ? true : whole ? pre.Length == 0 : null;   // the fix began its line
             if (pre.Length < need) return whole ? false : null;
             return string.Equals(pre[^need..], ctx[^need..], StringComparison.Ordinal);
         }

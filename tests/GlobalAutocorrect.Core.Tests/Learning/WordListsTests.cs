@@ -74,6 +74,25 @@ public sealed class WordListsTests
         finally { Reset(); }
     }
 
+    /// <summary>D190 (user report, LinkedIn: "I sent you en email" left as typed, the model's "an" refused as too dissimilar).</summary>
+    [Fact]
+    public void R4_5_D190_ASlipInAShortWordThatShouldBeAFunctionWordIsFixed()
+    {
+        const string typed = "I sent you en email but it bounced", meant = "I sent you an email but it bounced";
+        // The brain's closeness bar (Rules.MaxNormalisedDistance 0.45), under which the half-changed two-letter word failed.
+        var rules = new EditRules(new EditRuleSettings { MaxNormalisedDistance = 0.45 }, Speller, _ => false);
+        string Fix(string a, string b) => TextEdit.ApplyAll(a, rules.Filter(a, b, WordDiff.Compute(a, b)).Accepted);
+        try
+        {
+            Assert.Equal(meant, Fix(typed, meant));
+            Assert.Equal("There is an issue with the build", Fix("There is en issue with the build", "There is an issue with the build"));
+            Assert.Equal("Al said yes", Fix("Al said yes", "As said yes"));                         // a capital: may be a name
+            Use(Brain("{}", """{ "Rules.ShortFunctionWordSlip": 0 }"""));
+            Assert.Equal(typed, Fix(typed, meant));                                                  // off from the brain
+        }
+        finally { Reset(); }
+    }
+
     [Fact]
     public void R4_5_D175_ABrainEntryThatDoesntFitIsLeftOut()
     {
