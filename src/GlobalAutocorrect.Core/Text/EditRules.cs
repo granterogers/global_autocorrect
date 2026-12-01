@@ -77,7 +77,10 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
         // D110, user report (Intercom: "Thakms," alone on the last line, never fixed): on a line of one word, fixing it is not a rewrite.
         // A one-word line was always "more than half changed", so a capitalised sign-off ("Thakms,", "Regadrs,") could not
         // be fixed at all (a lower-case non-word was let through by D36). The single word still faces every other rule.
-        if (words <= 1 && Learning.Tunables.RuleOneWordLine.On ? changed > 1 : changed > settings.MaxChangedWordRatio * words)
+        // D192, user report (Intercom: "Best Wihes," never fixed): a two-word line had the same problem, one word fixed being
+        // half of it, over the brain's 0.4. On a line of up to Rules.OneChangeLineWords words, one changed word is allowed.
+        bool shortLine = Learning.Tunables.RuleOneWordLine.On && words <= Math.Max(1, Learning.Tunables.RuleOneChangeLineWords.Int);
+        if (shortLine ? changed > 1 : changed > settings.MaxChangedWordRatio * words)
             return Reject(edits, RejectReason.TooManyChanges);
 
         var verdicts = edits.Select(e => Judge(original, origTokens, e, edits)).ToArray();

@@ -100,6 +100,8 @@ Switches are 1 (on) or 0 (off).
 | `Rules.NoRepeatedWord` | 1 | 0–1 | D148: an edit never makes the same word twice in a row ("by by") |
 | `Rules.NoDoubledPunctuation` | 1 | 0–1 | D136: a mark is never added beside the same mark (",,") |
 | `Rules.OneWordLine` | 1 | 0–1 | D110: on a line of one word, fixing it is not a rewrite ("Thakms,") |
+| `Ai.KeepTypedCapital` | 1 | 0–1 | D193: an AI spelling fix keeps the capital the user typed ("Best Wihes," → "Best Wishes,", not "Best wishes,") |
+| `Rules.OneChangeLineWords` | 2 | 1–3 | D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed ("Best Wihes,") |
 | `Instant.Contractions` | 1 | 0–1 | D172: a contraction typed without its apostrophe becomes that contraction ("wasnt" → "wasn't") |
 | `Instant.HeldShift` | 1 | 0–1 | D96: Shift held into the second letter is fixed ("THe" → "The") |
 | `Instant.Names` | 1 | 0–1 | D92: a slip of a name shown near the field becomes that name |

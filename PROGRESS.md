@@ -242,3 +242,5 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D189 (4.8.c):** a cleared message typed again is no longer taken as fixes rejected (D185 only counts a word whose text before it wasn't retyped). 2 tests.
 - **D190 (4.5.a):** a slip in a two-letter word the model turns into a function word is accepted ("en email" → "an email"; LinkedIn report). `Rules.ShortFunctionWordSlip`. 1 test.
 - **D191 (10.6):** with the page reported as focused but the caret in a text box on it (LinkedIn), the box is read, not the page around it. E2E test on a LinkedIn-like page.
+- **D192 (4.5.a):** a two-word line can have one word fixed ("Best Wihes," → "Best Wishes,"; Intercom report). `Rules.OneChangeLineWords`. 1 test.
+- **D193 (4.5):** an AI spelling fix keeps the capital the user typed ("Best Wihes," → "Best Wishes,", not "Best wishes,"). `Ai.KeepTypedCapital`. 3 tests.

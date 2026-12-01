@@ -93,6 +93,24 @@ public sealed class WordListsTests
         finally { Reset(); }
     }
 
+    /// <summary>D192 (user report, Intercom: "Best Wihes," never fixed: one word of two is over the brain's 0.4 changed share).</summary>
+    [Fact]
+    public void R4_5_D192_ATwoWordLineCanHaveOneWordFixed()
+    {
+        var rules = new EditRules(new EditRuleSettings { MaxChangedWordRatio = 0.4, MaxNormalisedDistance = 0.45 }, Speller, _ => false);
+        string Fix(string a, string b) => TextEdit.ApplyAll(a, rules.Filter(a, b, WordDiff.Compute(a, b)).Accepted);
+        try
+        {
+            Assert.Equal("Best Wishes,", Fix("Best Wihes,", "Best Wishes,"));
+            Assert.Equal("Kind regards,", Fix("Kind Regrads,", "Kind regards,"));
+            Assert.Equal("Best Wihes,", Fix("Best Wihes,", "Warm regards,"));                // both words: a rewrite, refused
+            Assert.Equal("please call me tomorrow", Fix("please call me tomorrow", "please email us tomorrow"));   // longer lines: the share as before
+            Use(Brain("{}", """{ "Rules.OneChangeLineWords": 1 }"""));
+            Assert.Equal("Best Wihes,", Fix("Best Wihes,", "Best Wishes,"));                // back to D110's one-word lines
+        }
+        finally { Reset(); }
+    }
+
     [Fact]
     public void R4_5_D175_ABrainEntryThatDoesntFitIsLeftOut()
     {

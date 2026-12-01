@@ -230,8 +230,23 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
             if (LanguageGuess.IsForeign(LanguageGuess.SentenceAt(p.Context, e.Start))) continue;   // D116: a sentence in another language
             int s = p.ContextStartInTyped + _pendingShift + e.Start, en = p.ContextStartInTyped + _pendingShift + e.End;
             if (s < 0) continue;   // D5: outside what the user typed this session
-            writes.Add(new PendingWrite(Layer.Ai, p.Generation, s, en, p.Context[e.Start..e.End], e.Replacement, clock.NowMs, p.KeySeq, e.OriginalWords)
+            writes.Add(new PendingWrite(Layer.Ai, p.Generation, s, en, p.Context[e.Start..e.End], KeepTypedCapital(p.Context, e), clock.NowMs, p.KeySeq, e.OriginalWords)
             { KeyAtMs = p.KeyAtMs, Before = e.Start == e.End ? p.Context[Math.Max(0, e.Start - 3)..e.Start] : null });   // D169
+        }
+        // D193 (user report, Intercom: "Best Wihes," would become "Best wishes,"): a spelling fix keeps the capital the user
+        // typed. The model writes sign-offs its own way ("Best wishes,"), and a capital the user chose is their style, not a
+        // mistake (4.5). Only a one-word fix whose spelling changes, typed Capitalised (not all capitals), model's word in
+        // lower case. Switch: Ai.KeepTypedCapital. The edit is the smallest change ("Wi" → "wis"), so the capital is only
+        // at stake when it starts at the word's first letter; otherwise the typed capital is left untouched anyway.
+        static string KeepTypedCapital(string context, TextEdit e)
+        {
+            if (!Learning.Tunables.AiKeepTypedCapital.On || e.Kind != EditKind.Substitution || e.OriginalWords.Count != 1 || e.NewWords.Count != 1) return e.Replacement;
+            string typed = e.OriginalWords[0], model = e.NewWords[0];
+            bool capitalised = typed.Length > 1 && char.IsUpper(typed[0]) && typed.Skip(1).Any(char.IsLower);
+            if (!capitalised || model.Length == 0 || !char.IsLower(model[0]) || string.Equals(typed, model, StringComparison.OrdinalIgnoreCase)) return e.Replacement;
+            int wordAt = context.IndexOf(typed, Math.Max(0, e.SpanStart), StringComparison.Ordinal);
+            if (wordAt != e.Start || e.Replacement.Length == 0 || e.Replacement[0] != model[0]) return e.Replacement;
+            return char.ToUpperInvariant(e.Replacement[0]) + e.Replacement[1..];
         }
         if (Sweep is not null && rules.Settings.LenientWithNonWords)
         {
