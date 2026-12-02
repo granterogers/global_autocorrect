@@ -24,6 +24,8 @@ public enum RejectReason
     NewAllCaps,         // D194
     LineEndMark,        // D196
     CapitalisationChangesMore,   // D197
+    DropsSymbol,        // D209
+    NextToRefused,      // D210
 }
 
 public sealed record EditVerdict(TextEdit Edit, bool Accepted, RejectReason Reason);
@@ -87,6 +89,28 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
             return Reject(edits, RejectReason.TooManyChanges);
 
         var verdicts = edits.Select(e => Judge(original, origTokens, e, edits)).ToArray();
+        // D210 (the real model on generated messages: "gret \"great\" to" answered as "great \"great to" was split into
+        // deleting `gret "`, inserting "great", and a space before the closing quote; the first two were refused, the space
+        // went in alone: `"great "`). An edit within a character of a refused one is part of the same change and is
+        // refused with it: a fix can become a miss this way, never the other way round.
+        if (Learning.Tunables.RuleRefuseNextToRefused.On)
+        {
+            bool changedAny = true;
+            while (changedAny)
+            {
+                changedAny = false;
+                for (int i = 0; i < verdicts.Length; i++)
+                {
+                    if (!verdicts[i].Accepted) continue;
+                    var e = verdicts[i].Edit;
+                    if (verdicts.Any(v => !v.Accepted && v.Edit.Start <= e.End + 1 && e.Start <= v.Edit.End + 1))
+                    {
+                        verdicts[i] = new EditVerdict(e, false, RejectReason.NextToRefused);
+                        changedAny = true;
+                    }
+                }
+            }
+        }
         return new RuleResult(verdicts, RejectReason.None);
     }
 
@@ -146,10 +170,40 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
     /// <summary>D197: the edit covers a list bullet ("- ", "* ", "• " starting a line) and its replacement drops it.</summary>
     private static bool RemovesBullet(string original, TextEdit e)
     {
-        for (int p = e.Start; p < e.End; p++)
-            if ((p == 0 || original[p - 1] == '\n') && original[p] is '-' or '*' or '•' && p + 1 < original.Length && original[p + 1] == ' '
-                && !e.Replacement.Contains(original[p]))
-                return true;
+        // D209 (the real model on generated lists: "⇥- order" became "⇥Order"): after spaces or Tabs too, and numbered and
+        // lettered markers ("1.", "2)", "a)", "(i)"), not only "- ", "* " and "• " at the very start of a line.
+        int lineStart = e.Start == 0 ? 0 : original.LastIndexOf('\n', e.Start - 1) + 1;
+        var m = ListMarker.Match(original, lineStart);
+        if (!m.Success || m.Index != lineStart) return false;
+        var mark = m.Groups["mark"];
+        if (e.End <= mark.Index || e.Start >= mark.Index + mark.Length) return false;   // the edit doesn't touch the marker
+        return !e.Replacement.Contains(mark.Value, StringComparison.Ordinal);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ListMarker = new(
+        @"\G[ \t]*(?<mark>[-*•]|\d{1,3}[.)]|[a-zA-Z][.)]|\((?:[ivxlc]+|\d{1,3}|[a-z])\))[ \t]", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>D211: the edit's text has a word in capitals (two letters or more) and its replacement has none.</summary>
+    private static bool LosesCapitals(TextEdit e)
+    {
+        static bool AllCaps(string w) { var l = w.Where(char.IsLetter).ToArray(); return l.Length >= 2 && l.All(char.IsUpper); }
+        return e.OriginalWords.Any(AllCaps) && !e.NewWords.Any(AllCaps);
+    }
+
+    /// <summary>
+    /// D209 (the real model on generated messages: "&amp;", emoji, "[draft]" and quote marks the user typed were deleted as
+    /// if they were slips): a symbol the user typed stays. Each one in the edit's text must still be in its replacement.
+    /// </summary>
+    private static bool DropsSymbol(string original, TextEdit e)
+    {
+        static bool Kept(char c) => c is '&' or '#' or '@' or '%' or '[' or ']' or '(' or ')' or '{' or '}' or '"' or '“' or '”'
+            or '*' or '/' or '\\' or '|' or '~' or '^' or '=' or '+' or '<' or '>' or '£' or '$' or '€'
+            || char.IsSurrogate(c) || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.OtherSymbol;
+        string was = original[e.Start..e.End];
+        if (!was.Any(Kept)) return false;
+        var left = e.Replacement.Where(Kept).GroupBy(c => c).ToDictionary(g => g.Key, g => g.Count());
+        foreach (var g in was.Where(Kept).GroupBy(c => c))
+            if (left.GetValueOrDefault(g.Key) < g.Count()) return true;
         return false;
     }
 
@@ -177,6 +231,11 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
                 return RejectReason.CapitalisationChangesMore;
             // D197: nor by any other fix ("- cloeltc" -> "Collect"): a list's bullet at the start of a line stays.
             if (Learning.Tunables.RuleCapitalisationOnlyCase.On && RemovesBullet(original, e)) return RejectReason.CapitalisationChangesMore;
+            if (Learning.Tunables.RuleKeepSymbols.On && DropsSymbol(original, e)) return RejectReason.DropsSymbol;   // D209
+            // D211 (the real model on generated messages: "TODO:" became "to do"): a word the user typed in capitals (an
+            // acronym: ASAP, FYI, URGENT, TODO) stays in capitals. A typo in one may still be fixed into capitals
+            // ("UGRENT" → "URGENT"), and D96's held Shift at a sentence start ("IT shouldn't") is judged below as before.
+            if (Learning.Tunables.RuleKeepAllCaps.On && e.Kind != EditKind.Capitalisation && LosesCapitals(e)) return RejectReason.DropsSymbol;
             // D93: an embedded object (U+FFFC: Intercom's @mention, an image, a link) is not stray punctuation. The model
             // dropped it as one, and the write deleted the user's tag (user report, twice).
             // Right next to one counts too: deleting the space after it joins the tag to the next word.

@@ -9,7 +9,11 @@ public sealed record ShapeItem(
     [property: JsonPropertyName("noisy")] string Noisy,
     [property: JsonPropertyName("level")] string Level,
     [property: JsonPropertyName("ops")] IReadOnlyList<string> Ops,
-    [property: JsonPropertyName("focus")] IReadOnlyList<string> Focus);
+    [property: JsonPropertyName("focus")] IReadOnlyList<string> Focus)
+{
+    /// <summary>D209: text that must come out exactly as typed (links, prices, codes...); the eval's stupid-mistake check.</summary>
+    [JsonPropertyName("keep")] public IReadOnlyList<string> Keep { get; init; } = [];
+}
 
 /// <summary>
 /// D195 (user, 2026-12-01: "why am I still discovering bugs?"): every test message was one line of about 15 words, with
@@ -118,6 +122,76 @@ public static class Shapes
     }
 
     private static int Roll(Random rnd) => rnd.Next(100);
+
+    // ---- D209: hard content for the real model ------------------------------------------------------------------------
+
+    private static readonly string[] Specials =
+    [
+        "https://example.com/report", "www.example.org/news", "sam@example.co.uk", "help@shop.example.com", "£12.50", "$300",
+        "€45", "10:30", "9.30am", "3rd June", "14/07/2026", "2,500", "50%", "ASAP", "URGENT", "FYI", "🙂", "👍", "🎉",
+        "\"great\"", "(see below)", "[draft]", "user_id", "#teamwork", "@Sarah", "v2.4", "Q3", "e.g.", "N/A", "TODO:", "&",
+        "SKU-4471", "PO 88213", "Flat 2B", "M1 4BT", "07700 900123",
+    ];
+
+    private static readonly string[] ListPrefixes = ["1. ", "2. ", "3. ", "a) ", "b) ", "(i) ", "(ii) ", "\t- ", "\t\t- ", "\t1. ", "- ", "* ", "• "];
+
+    /// <summary>
+    /// D209 (user: "brutal stress testing... accuracy, predictability"): messages full of what must not be touched (links,
+    /// emails, prices, times, dates, codes, capitals, emoji, quotes, brackets, hashtags, mentions) in prose and in numbered,
+    /// lettered and nested lists, with the user's usual slips in the plain words. Every special left as typed goes in
+    /// "keep", which the eval's stupid-mistake check holds the model to.
+    /// </summary>
+    public static List<ShapeItem> GenerateRich(IReadOnlyList<string> paragraphs, int seed, int count)
+    {
+        var rnd = new Random(seed);
+        var noise = new UkKeyboardNoise(new Random(seed * 7919 + 3));
+        var items = new List<ShapeItem>(count);
+        int guard = 0;
+        while (items.Count < count && guard++ < count * 20)
+        {
+            string level = rnd.Next(2) == 0 ? "Specials" : "Lists";
+            var lines = new List<string>();
+            var specials = new List<string>();
+            string WithSpecials(string text, int n)
+            {
+                var words = text.Split(' ').ToList();
+                for (int i = 0; i < n; i++)
+                {
+                    string sp = Pick(rnd, Specials);
+                    specials.Add(sp);
+                    words.Insert(1 + rnd.Next(Math.Max(1, words.Count - 1)), sp);
+                }
+                return string.Join(' ', words);
+            }
+            if (level == "Specials")
+            {
+                int n = rnd.Next(1, 3);
+                for (int i = 0; i < n; i++) lines.Add(WithSpecials(Pick(rnd, paragraphs), 1 + rnd.Next(3)));
+            }
+            else
+            {
+                lines.Add(Pick(rnd, ListIntros));
+                int n = rnd.Next(2, 5);
+                for (int i = 0; i < n; i++) lines.Add(Pick(rnd, ListPrefixes) + WithSpecials(Pick(rnd, ListItems), rnd.Next(2)));
+            }
+            var ops = new List<string>();
+            var noisyLines = new List<string>();
+            foreach (var line in lines)
+            {
+                if (line.Split(' ').Length < 4 || rnd.Next(100) >= 70) { noisyLines.Add(line); continue; }
+                var r = noise.ApplyKind(line, "mixed", Math.Max(1, line.Split(' ').Length / 10));
+                // Only slips in plain words: a slip that touched a special, a prefix or a line break is undone.
+                bool touched = specials.Any(sp => line.Contains(sp, StringComparison.Ordinal) && !r.Noisy.Contains(sp, StringComparison.Ordinal))
+                               || r.Noisy.Contains('\n') || ListPrefixes.Any(px => line.StartsWith(px, StringComparison.Ordinal) && !r.Noisy.StartsWith(px, StringComparison.Ordinal));
+                noisyLines.Add(touched ? line : r.Noisy);
+                if (!touched) ops.AddRange(r.Ops);
+            }
+            string clean = string.Join('\n', lines), noisy = string.Join('\n', noisyLines);
+            if (noisy == clean || items.Any(i => i.Noisy == noisy)) continue;
+            items.Add(new ShapeItem($"x{seed % 1000:D3}-{items.Count + 1:D3}", clean, noisy, level, ops, ["rich"]) { Keep = specials.Distinct().ToList() });
+        }
+        return items;
+    }
 
     private static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 

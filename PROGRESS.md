@@ -259,3 +259,6 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D206 (4.1, 5.6):** every real-typing run checks the app never takes focus or shows a window, and keeps CPU (15% typing, 3% at rest), memory (400 MB) and the engine's per-key time (2 ms p99) within budget.
 - **D207 (4.6, 4.4):** fixes waiting at a click or edit key, and late answers, kept and written at the next pause if the field still shows their text; the paragraph just left sent at the break. `Write.KeepAcrossBreaks`. Browser editors ~70% -> ~90% of fixes landing in the fuzzer, no damage. 4 tests.
 - **D208 (4.6, 11.1):** edits mid-typing (insert, overtype, Ctrl+Backspace, paste) in 13 real editors, right-answer check; no damage; nightly.
+- **D209 (4.5, 6.1):** hard-content set for the real model (`--rich`); symbols the user typed are never removed; list markers after Tabs and numbered/lettered kept. `Rules.KeepSymbols`. 10 tests.
+- **D210 (4.5.c):** an edit next to a refused one is refused with it. `Rules.RefuseNextToRefused`.
+- **D211 (4.5):** words typed in capitals stay in capitals. `Rules.KeepAllCaps`. 3 tests. Hard content: stupid mistakes 100 -> 13 in 300 messages.

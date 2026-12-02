@@ -109,6 +109,9 @@ Switches are 1 (on) or 0 (off).
 | `Apps.Ia2Reader` | 1 | 0–1 | D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text) |
 | `Place.TailWithoutLastBreak` | 0 | 0–1 | D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely |
 | `Write.KeepAcrossBreaks` | 1 | 0–1 | D207: an AI fix waiting when the typing session ends (a click, Ctrl+End, a paste) is kept and written at the next pause if the field still shows its text |
+| `Rules.KeepSymbols` | 1 | 0–1 | D209: a symbol the user typed (emoji, &, #, @, %, brackets, quote marks, currency) is never removed by a fix |
+| `Rules.RefuseNextToRefused` | 1 | 0–1 | D210: an edit within a character of a refused one is part of the same change and is refused too |
+| `Rules.KeepAllCaps` | 1 | 0–1 | D211: a word the user typed in capitals (ASAP, TODO, FYI) stays in capitals; a typo in one may still be fixed into capitals |
 | `Rules.OneChangeLineWords` | 2 | 1–3 | D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed ("Best Wihes,") |
 | `Instant.Contractions` | 1 | 0–1 | D172: a contraction typed without its apostrophe becomes that contraction ("wasnt" → "wasn't") |
 | `Instant.HeldShift` | 1 | 0–1 | D96: Shift held into the second letter is fixed ("THe" → "The") |

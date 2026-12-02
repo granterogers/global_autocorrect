@@ -45,6 +45,31 @@ public sealed class LineShapeRulesTests
     public void R4_5_D197_ACapitalFixNeverTakesTheListBullet(string typed, string model, string expected) =>
         Assert.Equal(expected, After(typed, model));
 
+    [Theory]
+    [InlineData("\t- ordefr more paper", "\tOrder more paper", "\t- ordefr more paper")]      // after a Tab
+    [InlineData("  * fix the lnik", "  Fix the lnik", "  * fix the lnik")]                   // after spaces
+    [InlineData("1. send the sildes", "Send the slides", "1. send the sildes")]              // numbered
+    [InlineData("b) chase the invocie", "Chase the invoice", "b) chase the invocie")]        // lettered
+    [InlineData("(ii) book the rooom", "Book the room", "(ii) book the rooom")]              // roman
+    [InlineData("1. send the sildes", "1. send the slides", "1. send the slides")]           // the marker kept: fixed
+    public void R4_5_D209_NoFixRemovesAListMarker(string typed, string model, string expected) =>
+        Assert.Equal(expected, After(typed, model));
+
+    [Theory]
+    [InlineData("order more paper & for the priner", "order more paper for the printer", "order more paper & for the printer")]
+    [InlineData("the worktop is 👍 2.4 metres lnog", "the worktop is 2.4 metres long", "the worktop is 👍 2.4 metres long")]
+    [InlineData("it would be gret \"great\" to call", "it would be great \"great to call", "it would be gret \"great\" to call")]   // D210: nothing half-done
+    [InlineData("see the [draft] reprot", "see the draft report", "see the [draft] reprot")]   // a miss: the model rewrote too much of the line
+    public void R4_5_D209_ASymbolTheUserTypedStays(string typed, string model, string expected) =>
+        Assert.Equal(expected, After(typed, model));
+
+    [Theory]
+    [InlineData("anyone fancy a pint TODO: at the pbu", "anyone fancy a pint to do at the pub", "anyone fancy a pint TODO: at the pub")]
+    [InlineData("reply ASAP to the custmer", "reply asap to the customer", "reply ASAP to the customer")]
+    [InlineData("this is UGRENT now", "this is URGENT now", "this is URGENT now")]   // a typo in capitals: fixed in capitals
+    public void R4_5_D211_AWordTypedInCapitalsStaysInCapitals(string typed, string model, string expected) =>
+        Assert.Equal(expected, After(typed, model));
+
     [Fact]
     public void R4_5_D196_D197_TheBrainCanSwitchThemOff()
     {

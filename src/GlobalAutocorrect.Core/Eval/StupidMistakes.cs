@@ -25,7 +25,8 @@ public static class StupidMistakes
         var o = Scorer.Words(output);
         // D195: the first word of each line of the output: a capital there is a sentence start ("hi james" -> "Hi James").
         var lineStarts = new HashSet<int>();
-        { int at = 0; foreach (var line in output.Split('\n')) { var ws = Scorer.Words(line); if (ws.Count > 0) lineStarts.Add(at); at += ws.Count; } }
+        // D211: after a list marker ("a)", "1.", "-", "(ii)") too: an item's first word is where a line's would be.
+        { int at = 0; foreach (var line in output.Split('\n')) { var ws = Scorer.Words(line); if (ws.Count > 0) { lineStarts.Add(at); if (ws.Count > 1 && System.Text.RegularExpressions.Regex.IsMatch(ws[0], @"^([-*•]|\d{1,3}[.)]|[a-zA-Z][.)]|\((?:[ivxlc]+|\d{1,3}|[a-z])\))$")) lineStarts.Add(at + 1); } at += ws.Count; } }
         static string Core(string w) => new(w.Where(char.IsLetterOrDigit).ToArray());
         static bool AllCaps(string w) { string l = new(w.Where(char.IsLetter).ToArray()); return l.Length >= 2 && l.All(char.IsUpper); }
 
