@@ -36,6 +36,10 @@ on:
         description: 'D195: type generated emails, chat and lists (a new set for the slot), not the tuning set'
         type: boolean
         default: false
+      editing:
+        description: 'D208: run the editing test (edits mid-typing in every editor) instead'
+        type: boolean
+        default: false
       seed:
         description: 'D143: type the messages of this stress slot again (the slot number from a stress run), to compare two builds'
         type: string
@@ -70,6 +74,10 @@ on:
         default: false
       shapes:
         description: 'D195: type generated emails, chat and lists (a new set for the slot), not the tuning set'
+        type: boolean
+        default: false
+      editing:
+        description: 'D208: run the editing test (edits mid-typing in every editor) instead'
         type: boolean
         default: false
 
@@ -206,6 +214,7 @@ jobs:
           GA_RT_VARIED: ${{ inputs.varied && '1' || '' }}
           GA_RT_ADVERSARY: ${{ inputs.adversary && '1' || '' }}
           GA_RT_SHAPES: ${{ inputs.shapes && '1' || '' }}
+          GA_EDITING: ${{ inputs.editing && '1' || '' }}
           GA_RT_SHAPES_SEED: ${{ inputs.slot || inputs.seed || '1' }}
           MSBUILDDISABLENODEREUSE: '1'
         run: |

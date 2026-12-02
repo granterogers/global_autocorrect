@@ -258,3 +258,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D205 (4.6):** fixes lost at a session break counted and logged ("session-break"). Fuzzer shows it.
 - **D206 (4.1, 5.6):** every real-typing run checks the app never takes focus or shows a window, and keeps CPU (15% typing, 3% at rest), memory (400 MB) and the engine's per-key time (2 ms p99) within budget.
 - **D207 (4.6, 4.4):** fixes waiting at a click or edit key, and late answers, kept and written at the next pause if the field still shows their text; the paragraph just left sent at the break. `Write.KeepAcrossBreaks`. Browser editors ~70% -> ~90% of fixes landing in the fuzzer, no damage. 4 tests.
+- **D208 (4.6, 11.1):** edits mid-typing (insert, overtype, Ctrl+Backspace, paste) in 13 real editors, right-answer check; no damage; nightly.

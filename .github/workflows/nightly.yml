@@ -24,6 +24,13 @@ jobs:
       slot: ${{ matrix.slot }}
       chaos: true   # D126: real-use habits, a different rhythm in every slot
 
+  # D208: edits mid-typing (insert a word, type over a selection, Ctrl+Backspace, paste) in every editor, every night.
+  editing:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      slot: ${{ format('9{0}', github.run_number) }}   # a new seed every night
+      editing: true
+
   # D178: the one-command installer, in the PowerShell that comes with Windows (5.1), up to the checksum check: the
   # latest release is found, downloaded and matches SHA256SUMS.txt. Nothing is installed.
   one-command-install:
