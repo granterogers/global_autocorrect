@@ -107,7 +107,88 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
     {
         foreach (var w in _queue) { w.Start += by; w.End += by; }
     }
-    public void Clear() => _queue.Clear();
+    public void Clear() { _queue.Clear(); _orphans.Clear(); }
+
+    /// <summary>
+    /// D207: an AI fix whose typing session ended before it went in (a click back into the text, Ctrl+End, Ctrl+Backspace,
+    /// a paste), kept with the text around it as it was typed, so it can be found again in the field.
+    /// </summary>
+    public sealed record Orphan(Layer Layer, string Original, string Replacement, string Before, string After, long CreatedAtMs, IReadOnlyList<string> Words);
+
+    private readonly List<Orphan> _orphans = [];
+    private const int OrphanContext = 40;
+
+    /// <summary>
+    /// D207: a kept fix as a whole-word change: a fix is stored as the smallest change ("fiished" → "finished" is an "n"
+    /// put in), which is nothing to look for; its whole word is, and the checks see the word it is for.
+    /// </summary>
+    public static Orphan? Keep(Layer layer, string text, int start, int end, string replacement, long nowMs, IReadOnlyList<string>? words)
+    {
+        static bool InWord(char c) => char.IsLetterOrDigit(c) || c is '\'' or '’';
+        if (start < 0 || end > text.Length || start > end) return null;
+        int s = start, e = end;
+        while (s > 0 && InWord(text[s - 1])) s--;
+        while (e < text.Length && InWord(text[e])) e++;
+        if (s == e) return null;
+        string original = text[s..e], fixedWord = text[s..start] + replacement + text[end..e];
+        if (fixedWord == original) return null;
+        return new Orphan(layer, original, fixedWord, text[Math.Max(0, s - OrphanContext)..s], text[e..Math.Min(text.Length, e + OrphanContext)], nowMs, words ?? [original]);
+    }
+
+    /// <summary>D207: fixes waiting on the record that ends are kept (not after a move to another field: then cleared).</summary>
+    public void OnBreaking(string oldTyped, long oldGeneration, Session.SessionBreakReason reason)
+    {
+        if (!Learning.Tunables.WriteKeepAcrossBreaks.On || reason is Session.SessionBreakReason.FocusChange or Session.SessionBreakReason.Desync or Session.SessionBreakReason.Overflow) return;
+        foreach (var w in _queue.Where(q => q.Generation == oldGeneration && q.Layer == Layer.Ai).ToArray())
+        {
+            if (w.End > oldTyped.Length || oldTyped[w.Start..w.End] != w.Original) continue;
+            if (Keep(w.Layer, oldTyped, w.Start, w.End, w.Replacement, w.CreatedAtMs, w.Words) is { } o) _orphans.Add(o);
+            _queue.Remove(w);
+        }
+    }
+
+    /// <summary>D207: an AI answer that came back after its typing session ended: its fixes, kept the same way.</summary>
+    public void AddOrphans(IEnumerable<Orphan> late)
+    {
+        if (Learning.Tunables.WriteKeepAcrossBreaks.On) _orphans.AddRange(late);
+    }
+
+    /// <summary>
+    /// D207: during a real pause, a kept fix whose text (with the text around it, as typed) the field shows exactly once
+    /// before the caret, within reach, is put back in the queue: the record starts again from there, so the fix is
+    /// checked and written like any other (field check, guards, placing or arrows, the check afterwards). Never more than
+    /// one at a time; one that can't be found is dropped at the usual deadline.
+    /// </summary>
+    private void Rescue(ITextTarget target, long now)
+    {
+        _orphans.RemoveAll(o =>
+        {
+            if (now - o.CreatedAtMs <= options.WriteDeadlineMs) return false;
+            counters.Dropped(); LastDropReason = "session-break"; WriteDropped?.Invoke(o.Layer, "session-break kept-not-found");
+            return true;
+        });
+        if (_orphans.Count == 0 || _queue.Count > 0 || keys.ModifierHeld || now - keys.LastKeyAtMs < options.LongFixQuietMs) return;
+        var win = target.ReadWindow();
+        if (!win.CaretKnown || IsDesynced(win.TargetId)) return;
+        string f = TextNorm.Normalise(win.Before);
+        foreach (var o in _orphans.ToArray())
+        {
+            string pattern = o.Before + o.Original + o.After;
+            if (o.Before.Length + o.After.Length < 8) continue;   // too little around it to be sure it's the same place
+            int at = f.IndexOf(pattern, StringComparison.Ordinal);
+            if (at < 0 || f.IndexOf(pattern, at + 1, StringComparison.Ordinal) >= 0) continue;   // gone, changed or twice: not here
+            int start = at + o.Before.Length;
+            // D42's caution: an editor can show a blank line differently from the Enter presses that made it, so arrow keys
+            // across lines read from the field can land off by one (random-typing test). Across a line break only where
+            // the fix is placed (selected through UI Automation, no arrows counted); otherwise within the caret's paragraph.
+            if (f[start..].Contains('\n') && !(target.CanPlaceCaret && Learning.Tunables.PlaceEnabled.On && Health?.PlaceUnsafe(target.AppName) != true)) continue;
+            if (f[start..].Count(c => c == '\n') > options.MaxLineBreaksCrossed) continue;
+            if (!session.Adopt(win.Before, at)) continue;
+            _orphans.Remove(o);
+            Enqueue(new PendingWrite(o.Layer, session.Generation, o.Before.Length, o.Before.Length + o.Original.Length, o.Original, o.Replacement, now, keys.LatestKeySeq, o.Words));
+            return;
+        }
+    }
 
     /// <summary>Tries the rightmost eligible write (so offsets to its left stay valid). Returns true if one landed.</summary>
     public bool TryWrite(ITextTarget? target)
@@ -128,6 +209,7 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
             if (expired) { counters.Dropped(); LastDropReason = "expired"; WriteDropped?.Invoke(w.Layer, $"expired waiting={w.Waiting}"); }   // D124: never silent
             return expired;
         });
+        if (target is not null && _orphans.Count > 0) Rescue(target, now);   // D207
         if (target is null || _queue.Count == 0) return false;
 
         // Keys the hook has seen but we haven't processed mean our view of the typed text is stale (D6).

@@ -114,11 +114,15 @@ public sealed class StressFuzzTests
         public readonly Dictionary<string, (int Need, int Fixed)> ByKind = [];
         /// <summary>Why fixes didn't land: the engine's reason for each write it dropped (its first word).</summary>
         public readonly Dictionary<string, int> Dropped = [];
+        public bool Browser;
 
         public Session(int seed)
         {
             _r = new Random(seed);
             _h = new Harness(model: Model, latencyMs: 150 + _r.Next(450));
+            // Half the sessions like a browser (fixes placed through UI Automation, D122), half like a desktop editor (arrows).
+            Browser = _r.Next(2) == 0;
+            _h.Ed.CanPlaceCaret = Browser;
             _h.Engine.WriteDropped += (layer, reason) => { string k = $"{layer}:{reason.Split(' ')[0]}"; Dropped[k] = Dropped.GetValueOrDefault(k) + 1; };
         }
 
@@ -378,7 +382,7 @@ public sealed class StressFuzzTests
         {
             var s = new Session(seed);
             s.Play();
-            foreach (var (k, (n, f)) in s.ByKind) { var (a, b) = totals.GetValueOrDefault(k); totals[k] = (a + n, b + f); }
+            foreach (var (k0, (n, f)) in s.ByKind) { string k = (s.Browser ? "browser " : "desktop ") + k0; var (a, b) = totals.GetValueOrDefault(k); totals[k] = (a + n, b + f); }
             foreach (var (k, n) in s.Dropped) dropped[k] = dropped.GetValueOrDefault(k) + n;
             foreach (var (k, n) in s.Counters.Snapshot()) counts[k] = counts.GetValueOrDefault(k) + n;
             micros.AddRange(s.KeyMicros);

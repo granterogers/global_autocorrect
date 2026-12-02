@@ -141,6 +141,28 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
     public bool RetryDue(TypingSession session) =>
         _retryPending && _pending is null && session.LastKeySeq == _failedSeq && clock.NowMs >= _retryAtMs;
 
+    /// <summary>
+    /// D207: the typing session ends (a click back into the text, an edit key) right after a paragraph the model hasn't
+    /// seen: it is sent now, from the record that ends, and its answer comes back late, so its fixes are kept and written
+    /// at the next pause if the field still shows their text (WriteGate.Orphan). Nothing is sent while another is waiting.
+    /// </summary>
+    public void RequestOnBreak(string oldTyped, long oldGeneration)
+    {
+        if (_pending is not null || !Learning.Tunables.WriteKeepAcrossBreaks.On) return;
+        int end = oldTyped.Length;
+        while (end > 0 && oldTyped[end - 1] is '\n' or ' ') end--;
+        if (end == 0) return;
+        int paraStart = oldTyped.LastIndexOf('\n', end - 1) + 1;
+        string para = oldTyped[paraStart..end];
+        if (_checkedGeneration == oldGeneration && _checked.Contains(para)) return;   // the model has seen it as it stands
+        int ctxStart = paraStart + SentenceSplitter.StartOfLastSentences(para, options.ContextSentences);
+        string ctx = oldTyped[Math.Max(ctxStart, paraStart)..end];
+        if (ctx.Trim().Length < 3 || LanguageGuess.IsForeign(ctx)) return;
+        counters.AiRequest();
+        _pendingShift = 0;
+        _pending = new Pending(llm.CleanAsync(ctx, CancellationToken.None), clock.NowMs, ctx, 0, oldGeneration, -1, clock.NowMs);
+    }
+
     public void Start(TypingSession session, ITextTarget target, Func<string, bool> isDesynced)
     {
         if (_pending is not null) { _rerun = true; return; }
@@ -199,6 +221,9 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
     /// Collects a finished result. It is only used once the clock has moved past request time plus the model's
     /// latency, which in production is always true and lets the eval run on virtual time with real model latency.
     /// </summary>
+    /// <summary>D207: fixes from an answer that came back after its typing session ended.</summary>
+    public Action<IReadOnlyList<Write.WriteGate.Orphan>>? LateAnswer { get; set; }
+
     public IReadOnlyList<PendingWrite> Poll(TypingSession session, out bool rerun)
     {
         rerun = false;
@@ -219,7 +244,25 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         counters.Timings.Record("ai.model", result.LatencyMs);   // D64
         _recent.Enqueue(result.LatencyMs);
         if (_recent.Count > 20) _recent.Dequeue();
-        if (p.Generation != session.Generation) return [];
+        if (p.Generation != session.Generation)
+        {
+            // D207: the typing session ended while the model was answering (a click back into the text, an edit key): its
+            // fixes are kept with the text around them, to be found again in the field at the next pause, not lost.
+            if (LateAnswer is not null && Learning.Tunables.WriteKeepAcrossBreaks.On)
+            {
+                string late = AlignToContext(p.Context, result.Text);
+                var lateVerdicts = rules.Filter(p.Context, late, WordDiff.Compute(p.Context, late));
+                // Right to left, each against the text as the model saw it, so earlier offsets stay as they were.
+                var kept = lateVerdicts.Accepted
+                    .Where(e => !LanguageGuess.IsForeign(LanguageGuess.SentenceAt(p.Context, e.Start)))
+                    .OrderByDescending(e => e.Start)
+                    .Select(e => Write.WriteGate.Keep(Layer.Ai, p.Context, e.Start, e.End, e.Replacement, clock.NowMs, e.OriginalWords))
+                    .OfType<Write.WriteGate.Orphan>()
+                    .ToList();
+                if (kept.Count > 0) LateAnswer(kept);
+            }
+            return [];
+        }
 
         string cleaned = AlignToContext(p.Context, result.Text);
         var verdicts = rules.Filter(p.Context, cleaned, WordDiff.Compute(p.Context, cleaned));

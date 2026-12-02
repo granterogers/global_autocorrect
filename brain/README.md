@@ -108,6 +108,7 @@ Switches are 1 (on) or 0 (off).
 | `Apps.ScintillaReader` | 1 | 0–1 | D199: Notepad++ and other Scintilla editors are read with their own window messages (they give UI Automation no text) |
 | `Apps.Ia2Reader` | 1 | 0–1 | D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text) |
 | `Place.TailWithoutLastBreak` | 0 | 0–1 | D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely |
+| `Write.KeepAcrossBreaks` | 1 | 0–1 | D207: an AI fix waiting when the typing session ends (a click, Ctrl+End, a paste) is kept and written at the next pause if the field still shows its text |
 | `Rules.OneChangeLineWords` | 2 | 1–3 | D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed ("Best Wihes,") |
 | `Instant.Contractions` | 1 | 0–1 | D172: a contraction typed without its apostrophe becomes that contraction ("wasnt" → "wasn't") |
 | `Instant.HeldShift` | 1 | 0–1 | D96: Shift held into the second letter is fixed ("THe" → "The") |

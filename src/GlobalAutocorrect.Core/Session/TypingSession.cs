@@ -65,8 +65,12 @@ public sealed class TypingSession
     /// <summary>D69: the record's last character just before the latest restart (a letter means it restarted mid-word).</summary>
     public char? LastCharBeforeRestart { get; private set; }
 
+    /// <summary>D207: raised as a break begins, with the record and generation that end, so fixes waiting on them can be kept.</summary>
+    public event Action<string, long, SessionBreakReason>? Breaking;
+
     public void Break(SessionBreakReason reason)
     {
+        if (_typed.Length > 0) Breaking?.Invoke(_typed.ToString(), Generation, reason);
         LastCharBeforeRestart = _typed.Length > 0 ? _typed[^1] : null;
         _typed.Clear();
         Generation++;
@@ -152,6 +156,24 @@ public sealed class TypingSession
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// D207: start again from the field's text before the caret, from <paramref name="from"/> on (several lines, unlike
+    /// <see cref="Resync"/>): used only to bring back a fix kept across a break, whose text the field still shows there.
+    /// A new generation; nothing protected.
+    /// </summary>
+    public bool Adopt(string fieldBefore, int from)
+    {
+        string f = TextNorm.Normalise(fieldBefore);
+        if (from < 0 || from > f.Length || f.Length - from > MaxLength) return false;
+        LastCharBeforeRestart = _typed.Length > 0 ? _typed[^1] : null;
+        _typed.Clear().Append(f, from, f.Length - from);
+        Unprotect();
+        Generation++;
+        LastBreak = SessionBreakReason.Resync;
+        Restarted?.Invoke(SessionBreakReason.Resync);
+        return true;
     }
 
     /// <summary>

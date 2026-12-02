@@ -178,6 +178,15 @@ public sealed class CorrectionEngine
         _gate.CaretRepaired += (_, n) => LearntFromMistake?.Invoke($"caret-repaired short={n}");   // D99
         _gate.WriteDropped += (_, reason) => { if (reason.StartsWith("guard-", StringComparison.Ordinal) || reason == "known-mistake") LearntFromMistake?.Invoke(reason); };
         Session.Resynced += _gate.OnResynced;   // D74
+        Session.Breaking += _gate.OnBreaking;   // D207
+        if (_ai is not null)
+        {
+            _ai.LateAnswer = _gate.AddOrphans;   // D207
+            Session.Breaking += (old, gen, reason) =>
+            {
+                if (reason is not (SessionBreakReason.FocusChange or SessionBreakReason.Desync or SessionBreakReason.Overflow)) _ai.RequestOnBreak(old, gen);
+            };
+        }
     }
 
     /// <summary>Focus moved to another field (or none). Breaks the typing session.</summary>
