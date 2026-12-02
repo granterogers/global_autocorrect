@@ -123,7 +123,7 @@ Didn't want that change? **Ctrl+Alt+Z** puts it back from anywhere in the field 
 <td valign="top">
 
 ### 🛡️ Knows where to stay out
-It never touches password boxes, programs running as administrator, terminals, code editors, password managers, remote desktops, games or Excel cells. The list is yours to edit.
+It never touches password boxes, programs running as administrator, terminals, code (code editors are corrected on prose files only), password managers, remote desktops, games or Excel cells. The list is yours to edit.
 
 </td>
 </tr>
@@ -271,7 +271,7 @@ Undoing a correction also adds that word to your personal dictionary, so it won'
 
 ## What it doesn't do
 
-- It never touches password fields, windows running as administrator, or the apps on its excluded list: terminals, code editors, password managers, remote desktop, games and Excel cells. You can edit that list.
+- It never touches password fields, windows running as administrator, or the apps on its excluded list: terminals, code editors (except on .md, .txt and untitled files), password managers, remote desktop, games and Excel cells. You can edit that list.
 - It corrects the whole paragraph you're typing in, including text you pasted or dictated into it. Paragraphs you aren't typing in are left alone. Turn off "Fix the whole paragraph" on the Clean-up page, or set "How bold" to **Cautious**, to correct only what you type yourself.
 - It keeps no history or list of corrections. Only counts are kept.
 - English (UK) only, on a UK keyboard layout.
@@ -306,20 +306,28 @@ It prefers leaving a mistake to changing something you meant. That's why wrong c
 
 ## Apps tested
 
-| App | How it was tested | Result |
-|---|---|---|
-| Notepad (Windows 11) | Spike B; end-to-end tests: AI fix, Tab suggestion, works alongside the autocorrect built into Notepad | ✅ (see note) |
-| Word | Spike B | ✅ |
-| Edge: plain text box | Spike B; end-to-end tests | ✅ (see note) |
-| Edge: rich text box | Spike B; end-to-end tests | ✅ (see note) |
-| Edge: ProseMirror editor | Spike B; end-to-end tests | ✅ (see note) |
-| Edge: Lexical editor | Spike B; end-to-end tests | ✅ (see note) |
-| WPF text box | End-to-end tests: instant fix, Ctrl+Alt+Z undo and learning the word, Ctrl+Z left to the app | ✅ (see note) |
-| Password boxes | End-to-end test | ✅ never touched |
-| Intercom, Claude.ai, ChatGPT in Edge | Not automated: they need your signed-in accounts. Their message boxes are rich web editors like the ones above | ⚠️ Please try: a typo, a "their/there" sentence, Ctrl+Alt+Z after a fix, Tab on a suggestion |
-| Outlook (classic) | Spike B could not put the cursor in the message body automatically | ⚠️ Not verified. Its message body is the same editor as Word, which passes |
+Every app below is typed into for real by an automated test: emails with a greeting, paragraphs and a sign-off, chat lines, lists and one-line replies, full of typos, typed like a person (with pauses and slips), while a stand-in AI answers. The test counts every fix that lands and fails on any damage. Apps that need no sign-in run in Windows Sandbox, a throwaway copy of Windows (`scripts/sandbox-e2e.ps1 -Apps … -Shapes`, installers checked against their publishers' signatures by `scripts/fetch-test-apps.ps1`); the web editors also run on every release in GitHub's tests.
 
-Since then the end-to-end gate has grown to cover CKEditor and Slate editors as well, and every release must pass it.
+| App | What draws the text | Result |
+|---|---|---|
+| **Microsoft Word** | Word's own document | ✅ every fix, no damage (run on a real PC with Word; it needs an Office licence) |
+| **Notepad** (Windows 11) | Windows RichEdit | ✅ |
+| **Classic Windows apps** (WinForms text boxes) | Win32 Edit and RichEdit | ✅ every fix, no damage |
+| **WPF apps** | WPF text box | ✅ |
+| **Edge, Chrome**: plain and rich text boxes | Chromium | ✅ |
+| **Web editors in Edge**: ProseMirror (Intercom, Jira), Lexical (Facebook, Messenger), Quill (Slack), Slate (Discord), CKEditor, TinyMCE | Chromium | ✅ |
+| **Microsoft Teams** | CKEditor in WebView2 | ✅ |
+| **Intercom** (stand-in: its editor, @mentions, a heavy page) | ProseMirror | ✅ |
+| **Claude.ai, ChatGPT** (stand-in: Enter sends) | ProseMirror | ✅ no damage; a fix that arrives after you press Enter can't go into a sent message |
+| **Firefox**: text boxes and simple rich boxes | Gecko | ✅ fixes on the line you're typing; a fix for the line above is skipped, by design: Firefox steps over a line break differently |
+| **Firefox**: ProseMirror-based editors | Gecko | ⚠️ left alone: Firefox doesn't say where the caret is in them |
+| **VS Code** | Monaco (Electron) | ✅ on prose files only (.md, .txt, untitled); code files are never touched. Needs VS Code's screen reader mode on: Settings › "Accessibility Support" › **on** |
+| **Notepad++** | Scintilla | ✅ on prose files only (.txt, .md, untitled); read its own way, as it gives Windows no text |
+| **Obsidian** | CodeMirror (Electron) | ✅ fixes on the line you're typing, as Firefox |
+| **OBS and other Qt apps** | Qt | ⚠️ not verified yet: the test couldn't open the text box in OBS. Qt apps report their text to Windows, so they should work |
+| **LibreOffice Writer** | LibreOffice | ❌ left alone: it doesn't let other programs read its text the way the app needs, so nothing is changed |
+| **Password boxes** | any | ✅ never touched |
+| **Outlook** (classic and new), **LinkedIn** | Word's editor; WebView2 | ⚠️ not automated (they need your account); classic Outlook writes with Word's editor, which passes |
 
 ## Known limits
 
@@ -327,7 +335,9 @@ Since then the end-to-end gate has grown to cover CKEditor and Slate editors as 
 - **It only works where the app reports its text and cursor position to Windows.** Most apps do. Where an app doesn't, Global Autocorrect does nothing rather than guess.
 - **It never corrects across a line break**, and only looks at the current paragraph.
 - **Some apps also autocorrect.** If Word, Outlook or Notepad changes a word itself, Global Autocorrect notices and stays out of the way, so it may skip that correction.
-- **Code editors are excluded by default.** In VS Code and similar editors, only about a page of text is visible to other apps.
+- **Code editors only on prose files.** In VS Code, Notepad++ and similar editors it corrects .md, .txt and untitled files, never code. VS Code shows other apps its text only with its screen reader mode on (Settings › "Accessibility Support" › on), and then only about a page of it.
+- **Some apps keep fixes to the line you're typing.** In Firefox and Obsidian a fix for the line above is skipped, because they step over a line break differently from other apps. A miss, never damage.
+- **LibreOffice isn't supported**, nor ProseMirror editors in Firefox: the app can't read where you're typing there, so it leaves them alone.
 - **Changing the AI model takes effect after a restart.**
 - **While the model is loaded it uses about 4 GB of ordinary memory as well as about 4.5 GB of graphics memory.** That's how this model is built (part of it lives in ordinary memory so the rest fits on the graphics card). It unloads itself after 15 minutes without typing (Settings › Clean-up › "Free the AI's memory after": 5, 15, 30 or 60 minutes) and reloads in about 3 seconds. The reload starts as soon as you click or tab into a text box it corrects, or on your first key, so it is often ready before you start typing; nothing reloads while Global Autocorrect is paused. AI corrections due while it reloads are made once it is ready (spelling fixes that don't need the AI carry on as usual), and your typing is never held up.
 - **Other GPU-heavy apps can slow clean-ups down.** The model needs about 3.5 GB of the 8 GB of graphics memory. If games, video tools or other AI apps take the rest, Windows quietly moves graphics memory into ordinary memory and clean-ups can take seconds instead of a third of a second. `scripts/verify.ps1` measures this.

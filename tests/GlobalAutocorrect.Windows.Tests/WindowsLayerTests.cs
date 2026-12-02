@@ -33,7 +33,9 @@ public sealed class WindowsLayerTests
     public void R10_7_a_OneBatchMovesLeftDeletesTypesAndMovesBack_R10_3_c()
     {
         var batch = SendInputWriter.Tagged.BuildEditBatch(caretDistance: 3, deleteCount: 2, replacement: "ab");
-        ushort[] vks = batch.Where(i => (i.U.ki.dwFlags & KEYEVENTF_KEYUP) == 0).Select(i => i.U.ki.wVk).ToArray();
+        // Shift aside: with Caps Lock on, the writer holds Shift to type lower case (found with this PC's Caps Lock on).
+        ushort[] vks = batch.Where(i => (i.U.ki.dwFlags & KEYEVENTF_KEYUP) == 0).Select(i => i.U.ki.wVk)
+            .Where(vk => vk is not (0x10 or 0xA0 or 0xA1)).ToArray();
         Assert.Equal([VK_LEFT, VK_LEFT, VK_LEFT, VK_BACK, VK_BACK], vks[..5]);
         Assert.Equal([VK_RIGHT, VK_RIGHT, VK_RIGHT], vks[^3..]);
         Assert.Equal(2, vks.Length - 8);   // two typed characters in between

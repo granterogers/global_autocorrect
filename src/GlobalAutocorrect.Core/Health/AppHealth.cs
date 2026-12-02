@@ -159,7 +159,9 @@ public sealed class AppHealth
     /// where a fix on an earlier line has gone wrong gets fixes on the caret's own line only, for about two weeks (the
     /// same fading as D89), renewed whenever it happens again; shared through the brain. A miss, never damage.
     /// </summary>
-    public bool SameLineOnly(string app) => !string.IsNullOrEmpty(app) && StatsFor(app).LineFailures >= RetypeAfter;
+    // D201 (sandbox: Firefox's rich editors and Obsidian step over a line break differently; a fix on the line above lost
+    // the break, "Welcoke aboard!" + break became "Welcoke aboard!mKnid"): the brain can say so before the first failure.
+    public bool SameLineOnly(string app) => !string.IsNullOrEmpty(app) && (WriteRule(app) == "same-line" || StatsFor(app).LineFailures >= RetypeAfter);
 
     public void PlaceFailed(string app) => Note(app, s => s.PlaceFailures++);   // D122
     public void PlaceRefused(string app) => Note(app, s => s.PlaceRefusals++);   // D162
@@ -184,6 +186,10 @@ public sealed class AppHealth
     public bool PlaceUnsafe(string app)
     {
         if (string.IsNullOrEmpty(app)) return false;
+        // D200 (sandbox, VS Code: placed fixes landed in the wrong place, "Welcome aboard!" became "WKnid regards,"): a
+        // program the brain says how to write in ("arrows" or "retype") is written that way, never placed. VS Code and
+        // Obsidian show other apps only part of their text, so a selection made through it can be somewhere else.
+        if (WriteRule(app) is not null) return true;
         var s = StatsFor(app);
         if (s.PlaceFailures >= PlaceFailuresBeforeUnsafe && s.PlaceFailures * PlaceFailureShare > s.Writes) return true;
         // D162 (the user's WhatsApp: 6 placed fixes refused in a morning, each one lost): a program that keeps refusing to

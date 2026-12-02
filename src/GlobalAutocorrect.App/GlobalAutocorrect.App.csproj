@@ -25,4 +25,8 @@
     <!-- D102: the brain shipped with the build; the app downloads newer ones from the repository while running. -->
     <None Include="..\..\brain\brain.json" Link="assets\brain.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- D202: the tray's window parameters are checked by a test. -->
+    <InternalsVisibleTo Include="GlobalAutocorrect.App.Tests" />
+  </ItemGroup>
 </Project>

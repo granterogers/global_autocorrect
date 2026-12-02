@@ -62,6 +62,18 @@ jobs:
           dotnet run --project tools/GlobalAutocorrect.Eval -c Release -- run --set tuning --n 120 --out artifacts --timeout 600
           if (Test-Path artifacts/stupid-tuning.md) { Get-Content artifacts/stupid-tuning.md -TotalCount 60 >> $env:GITHUB_STEP_SUMMARY }
 
+      # D195: messages nobody has tuned against, new every day (the date is the seed): emails with greetings and
+      # sign-offs, chat, lists, one-liners, slips aimed at the places one-line test messages never reach. Reported, every
+      # stupid mistake listed in the summary; not gated yet.
+      - name: Generated messages, new every day (reported)
+        if: always()
+        run: |
+          $seed = [int](Get-Date -Format 'yyMMdd')
+          dotnet run --project tools/GlobalAutocorrect.DataGen -c Release -- shapes --tuning data/eval/tuning.jsonl --out data/eval/shapes-today.jsonl --seed $seed --count 120
+          dotnet run --project tools/GlobalAutocorrect.Eval -c Release -- run --set shapes-today --out artifacts --timeout 600
+          "### Generated messages (seed $seed)" >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path artifacts/stupid-shapes-today.md) { Get-Content artifacts/stupid-shapes-today.md -TotalCount 80 >> $env:GITHUB_STEP_SUMMARY }
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v5

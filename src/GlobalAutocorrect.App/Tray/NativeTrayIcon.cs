@@ -70,10 +70,24 @@ internal sealed class NativeTrayIcon : IDisposable
         Notify(NIM_MODIFY, NIF_INFO, title, message);
     }
 
+    /// <summary>
+    /// D202 (sandbox: typing went nowhere about 3 s after the app started; the window in front was "GlobalAutocorrect.Tray"):
+    /// WPF's default window style is visible, and an app started by the foreground app (the updater, the Start menu, a
+    /// test) may take the foreground with its first visible window, so the tray's hidden message window took the focus
+    /// from the field being typed in. Never visible, never activated.
+    /// </summary>
+    internal static HwndSourceParameters MessageWindowParameters() => new("GlobalAutocorrect.Tray")
+    {
+        ParentWindow = HWND_MESSAGE, Width = 0, Height = 0,
+        WindowStyle = 0,   // no WS_VISIBLE
+        ExtendedWindowStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+    };
+
+    internal const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x8000000, WS_VISIBLE = 0x10000000;
+
     private HwndSource CreateMessageWindow()
     {
-        var p = new HwndSourceParameters("GlobalAutocorrect.Tray") { ParentWindow = HWND_MESSAGE, Width = 0, Height = 0 };
-        var source = new HwndSource(p);
+        var source = new HwndSource(MessageWindowParameters());
         source.AddHook(WndProc);
         return source;
     }

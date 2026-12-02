@@ -206,6 +206,21 @@ public static class TextNorm
             if (!Normalise(before[..^len]).EndsWith(orig, StringComparison.Ordinal)) continue;
             found.Add(s);
         }
+        // D201 (sandbox, Edge's ProseMirror: every fix for the line above was refused): with the caret at the start of a
+        // new, empty paragraph, Chromium leaves the last line break out of the text before the caret. The tail is then
+        // looked for without it. Placing still types nothing unless the selection shown is exactly the fix.
+        if (found.Count == 0 && want.EndsWith('\n') && Learning.Tunables.PlaceTailWithoutLastBreak.On)
+        {
+            string shorter = want.TrimEnd('\n');
+            for (int len = Math.Max(0, shorter.Length - 1); len <= Math.Min(before.Length, tail.Length * 2 + 2); len++)
+            {
+                string s = before[^len..];
+                if (Comparable(s) != shorter || s.EndsWith('\n')) continue;
+                if (char.IsLowSurrogate(s.Length > 0 ? s[0] : 'a')) continue;
+                if (!Normalise(before[..^len]).EndsWith(orig, StringComparison.Ordinal)) continue;
+                found.Add(s);
+            }
+        }
         return found;
     }
 

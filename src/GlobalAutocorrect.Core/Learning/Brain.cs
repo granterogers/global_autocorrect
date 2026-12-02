@@ -31,7 +31,7 @@ public sealed record BrainFile
     /// <summary>Timing and behaviour values (names of <see cref="EngineOptions"/> properties in <see cref="Brain.Knobs"/>).</summary>
     public Dictionary<string, double> Tuning { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Per program, how fixes are written there whatever the counts say: "retype" or "arrows".</summary>
+    /// <summary>Per program, how fixes are written there whatever the counts say: "retype", "arrows" or "same-line" (D201).</summary>
     public Dictionary<string, string> Write { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -130,7 +130,7 @@ public static class Brain
         && p.Examples.Count <= 40 && p.Examples.Count % 2 == 0
         && p.Examples.Select((t, i) => t is not null && t.Role == (i % 2 == 0 ? "user" : "assistant") && t.Content is { Length: <= 2000 }).All(ok => ok);
 
-    public static readonly IReadOnlySet<string> WriteModes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "retype", "arrows" };
+    public static readonly IReadOnlySet<string> WriteModes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "retype", "arrows", "same-line" };   // D201: "same-line": arrows, on the caret's own line only
 
     private static readonly JsonSerializerOptions Json = new()
     {

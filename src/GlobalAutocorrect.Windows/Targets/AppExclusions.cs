@@ -17,6 +17,25 @@ public sealed class AppExclusions
         "steam", "EpicGamesLauncher",
     ];
 
+    /// <summary>
+    /// D198 (user, 2026-12-01): code editors stay excluded (8.4) except on a prose file: the window title names a .md, .txt
+    /// (or similar) file or an untitled one ("Untitled-1" in VS Code, "new 1" in Notepad++). Code is never corrected.
+    /// Switch: Apps.ProseInCodeEditors.
+    /// </summary>
+    public static IReadOnlyList<string> ProseEditors { get; } = ["Code", "Code - Insiders", "Cursor", "notepad++", "sublime_text"];
+
+    private static readonly System.Text.RegularExpressions.Regex ProseTitle = new(
+        @"(?i)(\.(md|markdown|mdown|txt|text|rst|adoc|org|log)\b)|(^[*●\s]*(Untitled-\d+|new \d+|untitled)\b)",
+        System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>D198: the editor's window title shows a prose file (or an untitled one).</summary>
+    public static bool IsProseFile(string? windowTitle) => !string.IsNullOrWhiteSpace(windowTitle) && ProseTitle.IsMatch(windowTitle);
+
+    /// <summary>D198: an excluded code editor showing a prose file may be corrected.</summary>
+    public static bool ProseException(string processName, string? windowTitle) =>
+        GlobalAutocorrect.Core.Learning.Tunables.AppsProseInCodeEditors.On
+        && ProseEditors.Contains(processName, StringComparer.OrdinalIgnoreCase) && IsProseFile(windowTitle);
+
     private static readonly HashSet<string> CellControlTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "data item", "item", "cell", "table", "data grid",

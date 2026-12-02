@@ -11,11 +11,12 @@ internal static class Program
           GlobalAutocorrect.DataGen userstyle --tuning <tuning.jsonl> --out <userstyle.jsonl> --seed <int> --per-kind <int>
           GlobalAutocorrect.DataGen learning --local <apphealth.json> --pc <id> --dir <data/learning> --out <brain/brain.json>
           GlobalAutocorrect.DataGen brain-defaults --out <brain/brain.json>
+          GlobalAutocorrect.DataGen shapes --tuning <tuning.jsonl> --out <shapes.jsonl> --seed <int> --count <int>
         """;
 
     private static int Main(string[] args)
     {
-        if (args.Length == 0 || args[0] is not ("noise" or "split" or "freq" or "ngram" or "userstyle" or "learning" or "brain-defaults"))
+        if (args.Length == 0 || args[0] is not ("noise" or "split" or "freq" or "ngram" or "userstyle" or "learning" or "brain-defaults" or "shapes"))
         {
             Console.Error.WriteLine(Usage);
             return 2;
@@ -46,6 +47,15 @@ internal static class Program
             {
                 if (!Has(opts, "tuning", "out", "seed", "per-kind") || !int.TryParse(opts["seed"], out int seed) || !int.TryParse(opts["per-kind"], out int perKind)) return Fail();
                 Commands.UserStyle(opts["tuning"], opts["out"], seed, perKind);
+            }
+            else if (args[0] == "shapes")
+            {
+                // D195: messages in the shapes people type, paragraphs from the tuning set only (6.1).
+                if (!Has(opts, "tuning", "out", "seed", "count") || !int.TryParse(opts["seed"], out int seed) || !int.TryParse(opts["count"], out int count)) return Fail();
+                var paragraphs = JsonLines.Read<CleanMessage>(opts["tuning"]).Select(m => m.Clean).Where(c => !c.Contains('\n')).Distinct().ToList();
+                var items = Shapes.Generate(paragraphs, seed, count);
+                JsonLines.Write(opts["out"], items);
+                Console.WriteLine($"shapes: {items.Count} messages ({string.Join(", ", items.GroupBy(i => i.Level).Select(g => $"{g.Key} {g.Count()}"))}) -> {opts["out"]}");
             }
             else if (args[0] == "brain-defaults")
             {

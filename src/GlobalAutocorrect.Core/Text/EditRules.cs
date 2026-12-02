@@ -22,6 +22,8 @@ public enum RejectReason
     AfterNumber,        // D133
     RepeatsAWord,       // D148
     NewAllCaps,         // D194
+    LineEndMark,        // D196
+    CapitalisationChangesMore,   // D197
 }
 
 public sealed record EditVerdict(TextEdit Edit, bool Accepted, RejectReason Reason);
@@ -117,6 +119,40 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
         return HasPair([before, .. e.NewWords, after]) && !HasPair([before, .. e.OriginalWords, after]);
     }
 
+    /// <summary>D196: the edit removes or replaces a "," ";" or ":" that ends its line, or adds something after one.</summary>
+    private static bool TouchesLineEndMark(string original, TextEdit e)
+    {
+        static bool IsMark(char c) => c is ',' or ';' or ':';
+        bool LineEndsAt(int i)
+        {
+            while (i < original.Length && original[i] is ' ' or '\t') i++;
+            return i == original.Length || original[i] is '\n' or '\r';
+        }
+        if (e.End > e.Start && IsMark(original[e.End - 1]) && LineEndsAt(e.End))
+            return e.Replacement.Length == 0 || e.Replacement[^1] != original[e.End - 1];
+        // inserted (or replacing nothing but spaces) right after a line-ending mark: "again," → "again,."
+        return e.Start > 0 && IsMark(original[e.Start - 1]) && LineEndsAt(e.Start) && e.Replacement.Trim().Length > 0;
+    }
+
+    /// <summary>D197: every character typed is still there, in order, case aside: a capital fix may add a mark, not take one.</summary>
+    private static bool KeepsEveryCharacter(string typed, string replacement)
+    {
+        int j = 0;
+        foreach (char c in replacement)
+            if (j < typed.Length && char.ToLowerInvariant(c) == char.ToLowerInvariant(typed[j])) j++;
+        return j == typed.Length;
+    }
+
+    /// <summary>D197: the edit covers a list bullet ("- ", "* ", "• " starting a line) and its replacement drops it.</summary>
+    private static bool RemovesBullet(string original, TextEdit e)
+    {
+        for (int p = e.Start; p < e.End; p++)
+            if ((p == 0 || original[p - 1] == '\n') && original[p] is '-' or '*' or '•' && p + 1 < original.Length && original[p + 1] == ' '
+                && !e.Replacement.Contains(original[p]))
+                return true;
+        return false;
+    }
+
     private EditVerdict Judge(string original, IReadOnlyList<Token> origTokens, TextEdit e, IReadOnlyList<TextEdit> all)
     {
         RejectReason Why()
@@ -130,6 +166,17 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
             if (Learning.Tunables.RuleNoDoubledPunctuation.On && e.Start == e.End && e.Replacement.Length > 0 && e.Replacement.All(c => char.IsPunctuation(c))
                 && ((e.Start > 0 && original[e.Start - 1] == e.Replacement[0]) || (e.Start < original.Length && original[e.Start] == e.Replacement[^1])))
                 return RejectReason.DoublesPunctuation;
+            // D196 (generated emails, D195: "Thanks again," became "Thanks again"): a "," ";" or ":" ending a line is the
+            // writer's: a greeting, a sign-off, a list's lead-in, or a sentence they're about to carry on. Asked about that
+            // line alone, the model ends it with a full stop. Never removed, replaced or followed by another mark.
+            if (Learning.Tunables.RuleKeepLineEndMark.On && TouchesLineEndMark(original, e)) return RejectReason.LineEndMark;
+            // D197 (generated lists, D195: "- print the agenda" became "Print the agenda"): a capital fix changes the case of
+            // letters, and loses nothing; the word diff can fold a dropped "- " into one, and the bullet went with it.
+            if (Learning.Tunables.RuleCapitalisationOnlyCase.On && e.Kind == EditKind.Capitalisation
+                && !KeepsEveryCharacter(original[e.Start..e.End], e.Replacement))   // a mark added before it is fine ("afternoon. Something")
+                return RejectReason.CapitalisationChangesMore;
+            // D197: nor by any other fix ("- cloeltc" -> "Collect"): a list's bullet at the start of a line stays.
+            if (Learning.Tunables.RuleCapitalisationOnlyCase.On && RemovesBullet(original, e)) return RejectReason.CapitalisationChangesMore;
             // D93: an embedded object (U+FFFC: Intercom's @mention, an image, a link) is not stray punctuation. The model
             // dropped it as one, and the write deleted the user's tag (user report, twice).
             // Right next to one counts too: deleting the space after it joins the tag to the next word.

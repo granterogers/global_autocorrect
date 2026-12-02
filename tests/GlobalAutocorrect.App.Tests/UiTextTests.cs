@@ -23,7 +23,7 @@ public sealed class UiTextTests
         "Outlook", "Notepad", "WPF", "PCs", "PC", "zip", "dotnet", "en", "GB", "ise", "n", "gram", "grams", "GGUF",
         "Q5", "K", "M", "msedge", "devenv", "conhost", "KeePass", "KeePassXC", "AnyDesk", "TeamViewer", "Bitwarden",
         "Dashlane", "mstsc", "msrdc", "vmconnect", "CUDA", "cudart", "verify", "holdout", "tokenise", "unzip", "keylogger",
-        "Math", "yyyy", "MMMM", "dd", "CKEditor",
+        "Math", "yyyy", "MMMM", "dd", "CKEditor", "Jira", "OBS",
     };
 
     private static string Repo()

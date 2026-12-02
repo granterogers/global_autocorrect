@@ -102,6 +102,12 @@ Switches are 1 (on) or 0 (off).
 | `Rules.NoDoubledPunctuation` | 1 | 0–1 | D136: a mark is never added beside the same mark (",,") |
 | `Rules.OneWordLine` | 1 | 0–1 | D110: on a line of one word, fixing it is not a rewrite ("Thakms,") |
 | `Ai.KeepTypedCapital` | 1 | 0–1 | D193: an AI spelling fix keeps the capital the user typed ("Best Wihes," → "Best Wishes,", not "Best wishes,") |
+| `Rules.KeepLineEndMark` | 1 | 0–1 | D196: a "," ";" or ":" ending a line (a greeting, a sign-off, a list's lead-in) is never removed or replaced |
+| `Rules.CapitalisationOnlyCase` | 1 | 0–1 | D197: a capital fix changes the case of letters and nothing else (a list's "- " was dropped with one) |
+| `Apps.ProseInCodeEditors` | 1 | 0–1 | D198: VS Code, Notepad++ and other code editors are corrected on a prose file (.md, .txt, untitled), never on code |
+| `Apps.ScintillaReader` | 1 | 0–1 | D199: Notepad++ and other Scintilla editors are read with their own window messages (they give UI Automation no text) |
+| `Apps.Ia2Reader` | 1 | 0–1 | D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text) |
+| `Place.TailWithoutLastBreak` | 0 | 0–1 | D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely |
 | `Rules.OneChangeLineWords` | 2 | 1–3 | D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed ("Best Wihes,") |
 | `Instant.Contractions` | 1 | 0–1 | D172: a contraction typed without its apostrophe becomes that contraction ("wasnt" → "wasn't") |
 | `Instant.HeldShift` | 1 | 0–1 | D96: Shift held into the second letter is fixed ("THe" → "The") |
@@ -168,6 +174,6 @@ Under `"words"`, by list name: `{ "add": [...], "remove": [...] }`. Added entrie
 
 ## Other sections
 
-- `write`: per program, `"retype"` or `"arrows"` (D102): how fixes are typed there.
+- `write`: per program, `"retype"`, `"arrows"` or `"same-line"` (D102, D201): how fixes are typed there (`same-line`: arrows, fixes on the caret's own line only). A program with a rule is never placed (D200).
 - `prompt`: the AI's instructions and examples (D111: check with brain-eval first).
 - `apps`, `mistakes`, `pcs`: counts learnt on PCs (D103, D138), written by `scripts/publish-learning.ps1`. Not edited by hand.

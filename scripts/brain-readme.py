@@ -69,7 +69,7 @@ for name, why, entries, flags in lists:
     out.append(f"| `{name}` | {kind} | {len(re.findall(r'\"[^\"]*\"', entries))} | {unescape(why)} |")
 
 out.append("\n## Other sections\n")
-out.append("- `write`: per program, `\"retype\"` or `\"arrows\"` (D102): how fixes are typed there.")
+out.append("- `write`: per program, `\"retype\"`, `\"arrows\"` or `\"same-line\"` (D102, D201): how fixes are typed there (`same-line`: arrows, fixes on the caret's own line only). A program with a rule is never placed (D200).")
 out.append("- `prompt`: the AI's instructions and examples (D111: check with brain-eval first).")
 out.append("- `apps`, `mistakes`, `pcs`: counts learnt on PCs (D103, D138), written by `scripts/publish-learning.ps1`. Not edited by hand.")
 

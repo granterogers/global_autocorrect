@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-01T18:00:09Z",
+  "updated": "2026-12-01T23:23:16Z",
   "apps": {
     "chatgpt": {
       "writes": 26.8,
@@ -124,7 +124,12 @@
     "Rules.AcceptLikelyKeyboardSlips": 1,
     "Rules.LenientWithNonWords": 1
   },
-  "write": {},
+  "write": {
+    "Code": "arrows",
+    "Code - Insiders": "arrows",
+    "Obsidian": "same-line",
+    "firefox": "same-line"
+  },
   "pcs": {
     "6b0e9443ffcf": {
       "chatgpt": {

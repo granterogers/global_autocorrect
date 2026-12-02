@@ -10,14 +10,16 @@ public static class TargetGate
     public static Func<UiaSnapshot, TargetStatus?> Create(
         AppExclusions exclusions,
         Func<int, bool>? isElevated = null,
-        Func<bool>? foregroundIsFullScreen = null)
+        Func<bool>? foregroundIsFullScreen = null,
+        Func<string?>? foregroundTitle = null)
     {
         isElevated ??= IntegrityLevel.IsElevatedAboveUs;
         foregroundIsFullScreen ??= () => AppExclusions.IsFullScreen(Native.GetForegroundWindow());
+        foregroundTitle ??= () => Native.Title(Native.GetForegroundWindow());
 
         return s =>
         {
-            if (exclusions.IsExcludedProcess(s.ProcessName)
+            if ((exclusions.IsExcludedProcess(s.ProcessName) && !AppExclusions.ProseException(s.ProcessName, foregroundTitle()))   // D198
                 || AppExclusions.IsExcelCell(s)
                 || foregroundIsFullScreen()) return TargetStatus.Excluded;
             if (isElevated(s.ProcessId)) return TargetStatus.Elevated;
@@ -30,6 +32,16 @@ public static class TargetGate
     {
         [DllImport("user32.dll")]
         public static extern nint GetForegroundWindow();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(nint hwnd, System.Text.StringBuilder text, int max);
+
+        public static string? Title(nint hwnd)
+        {
+            if (hwnd == 0) return null;
+            var sb = new System.Text.StringBuilder(512);
+            return GetWindowText(hwnd, sb, sb.Capacity) > 0 ? sb.ToString() : null;
+        }
     }
 #pragma warning restore SYSLIB1054
 }

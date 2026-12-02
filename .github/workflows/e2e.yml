@@ -32,6 +32,10 @@ on:
         description: 'D130: the model stand-in misbehaves now and then (capitals, repeats, added ?/!, dropped or swapped words)'
         type: boolean
         default: false
+      shapes:
+        description: 'D195: type generated emails, chat and lists (a new set for the slot), not the tuning set'
+        type: boolean
+        default: false
       seed:
         description: 'D143: type the messages of this stress slot again (the slot number from a stress run), to compare two builds'
         type: string
@@ -62,6 +66,10 @@ on:
         default: false
       adversary:
         description: 'D130: a misbehaving model stand-in'
+        type: boolean
+        default: false
+      shapes:
+        description: 'D195: type generated emails, chat and lists (a new set for the slot), not the tuning set'
         type: boolean
         default: false
 
@@ -197,8 +205,12 @@ jobs:
           GA_RT_SEED: ${{ inputs.slot || inputs.seed }}
           GA_RT_VARIED: ${{ inputs.varied && '1' || '' }}
           GA_RT_ADVERSARY: ${{ inputs.adversary && '1' || '' }}
+          GA_RT_SHAPES: ${{ inputs.shapes && '1' || '' }}
+          GA_RT_SHAPES_SEED: ${{ inputs.slot || inputs.seed || '1' }}
           MSBUILDDISABLENODEREUSE: '1'
         run: |
+          # D195: a new set of generated messages for this slot, so every stress run types text never typed before.
+          if ($env:GA_RT_SHAPES -eq '1') { dotnet run --project tools/GlobalAutocorrect.DataGen -c Release -- shapes --tuning data/eval/tuning.jsonl --out data/eval/shapes.jsonl --seed $env:GA_RT_SHAPES_SEED --count 300 }
           pwsh -NoProfile -File .github/scripts/Start-MediumIntegrity.ps1 -TimeoutMinutes 30 `
             -CommandLine "`"$((Get-Command pwsh).Source)`" -NoProfile -File .github/scripts/e2e-tests.ps1"
           $code = $LASTEXITCODE

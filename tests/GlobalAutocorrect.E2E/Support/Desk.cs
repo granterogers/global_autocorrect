@@ -116,6 +116,18 @@ public static class Desk
 
     private static INPUT Mouse(uint flags) => new() { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = flags } } };
 
+    /// <summary>D198: the first non-null result of <paramref name="find"/> within <paramref name="ms"/>, or null.</summary>
+    public static T? WaitFor<T>(Func<T?> find, int ms) where T : class
+    {
+        var sw = Stopwatch.StartNew();
+        do
+        {
+            try { if (find() is { } found) return found; } catch (Exception) { }   // the app still starting
+            Thread.Sleep(300);
+        } while (sw.ElapsedMilliseconds < ms);
+        return null;
+    }
+
     public static bool WaitUntil(Func<bool> condition, int ms = 4000)
     {
         var sw = Stopwatch.StartNew();

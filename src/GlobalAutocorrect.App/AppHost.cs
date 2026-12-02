@@ -185,6 +185,10 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <summary>Shows a tray notification (D58: an update is available).</summary>
     public void ShowNotice(string message) => Notice?.Invoke(message);
+
+    /// <summary>D201: every notice the tray shows is also in the diagnostics log (the app's own words, never typed text):
+    /// in screen tests, something took focus from the field moments after the app started.</summary>
+    private void Say(string message) { Diagnose($"notice: {message}"); Notice?.Invoke(message); }
     public event Action<GlobalAutocorrect.Core.Write.CorrectionNotice>? Corrected;
     public event Action<KeyInput>? KeyProcessed;
 
@@ -447,7 +451,7 @@ public sealed class AppHost : IAsyncDisposable
         try { _store.Save(s); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Notice?.Invoke("Your settings couldn't be saved, so they'll only last until Global Autocorrect closes.");
+            Say("Your settings couldn't be saved, so they'll only last until Global Autocorrect closes.");
         }
         Dictionary.AutoLearnEnabled = s.AutoLearnWords;
         if (Predictor is not null) { Predictor.Enabled = s.PredictionEnabled; Predictor.MinNextShare = s.NextWordShare; }   // 7.7, D80
@@ -479,9 +483,9 @@ public sealed class AppHost : IAsyncDisposable
     {
         if (_hotkeys is null) return;
         if (Hotkey.TryParse(Settings.PauseShortcut, out var pause) && !_hotkeys.Register("pause", pause))
-            Notice?.Invoke($"{Settings.PauseShortcut} is already used by another app. Choose a different pause shortcut in Settings.");
+            Say($"{Settings.PauseShortcut} is already used by another app. Choose a different pause shortcut in Settings.");
         if (Hotkey.TryParse(Settings.UndoShortcut, out var undo) && !_hotkeys.Register("undo", undo))
-            Notice?.Invoke($"{Settings.UndoShortcut} is already used by another app. Choose a different undo shortcut in Settings.");
+            Say($"{Settings.UndoShortcut} is already used by another app. Choose a different undo shortcut in Settings.");
         if (Hotkey.TryParse(Settings.ReportShortcut, out var report)) _hotkeys.Register("report", report);   // D126: quietly, if free
     }
 
@@ -497,14 +501,14 @@ public sealed class AppHost : IAsyncDisposable
         else if (name == "report")
         {
             string? saved = SaveReport();   // D126
-            Notice?.Invoke(saved is null ? "Couldn't save the report." : $"Noted at {DateTime.Now:HH:mm:ss}: what the app did in the last 90 seconds is saved (no text).");
+            Say(saved is null ? "Couldn't save the report." : $"Noted at {DateTime.Now:HH:mm:ss}: what the app did in the last 90 seconds is saved (no text).");
         }
         else if (name == "undo")
         {
             _loop?.Undo(global: true, r =>   // 4.8.b, once the shortcut's keys are released
             {
-                if (r == Core.Undo.UndoResult.OtherField) Notice?.Invoke("Switch back to the field with the correction to undo it.");
-                else if (r == Core.Undo.UndoResult.TextChanged) Notice?.Invoke("That text has changed since the correction, so there's nothing to undo.");
+                if (r == Core.Undo.UndoResult.OtherField) Say("Switch back to the field with the correction to undo it.");
+                else if (r == Core.Undo.UndoResult.TextChanged) Say("That text has changed since the correction, so there's nothing to undo.");
             });
         }
     }

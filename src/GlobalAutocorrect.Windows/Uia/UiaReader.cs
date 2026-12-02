@@ -107,7 +107,8 @@ public sealed class UiaReader
                 }
                 if (caret is null) return UiaSnapshot.Fail(ReadStatus.CaretUnknown, pid, proc, type);   // 10.6.c
             }
-            if (caret is null) return UiaSnapshot.Fail(ReadStatus.NoTextPattern, pid, proc, type);
+            // D199: no text pattern: Scintilla (Notepad++) and IAccessible2 (LibreOffice) are asked their own way.
+            if (caret is null) return NonUiaReaders.Read(el, pid, proc, type, beforeChars, afterChars) ?? UiaSnapshot.Fail(ReadStatus.NoTextPattern, pid, proc, type);
 
             // D191 (user report, LinkedIn: "I sent you en email" not fixed; the log showed reads of 100-400 characters with
             // embedded objects while 3-8 had been typed, 20 times in two weeks in Edge): UI Automation can report the page
@@ -190,6 +191,7 @@ public sealed class UiaReader
     private IUIAutomationTextRange? _placeCaret, _placeFix;
     private string _placeTail = "";
     private int _placeTailUnits;
+    private bool _placeBreakLeftOut;   // D201
 
     private (IUIAutomationTextPattern? Pattern, IUIAutomationTextRange? Caret) FocusedCaret()
     {
@@ -209,9 +211,10 @@ public sealed class UiaReader
     /// what was typed after it), counted back from the caret, and selects it. Only where the field's own text there is
     /// exactly that; otherwise nothing is selected and false comes back.
     /// </summary>
-    public bool PlaceSelectFix(string original, IReadOnlyList<string> tails)
+    public bool PlaceSelectFix(string original, IReadOnlyList<string> tails, bool breakLeftOut = false)
     {
         _placePattern = null; _placeCaret = _placeFix = null;
+        _placeBreakLeftOut = breakLeftOut;
         try
         {
             var (pattern, caret) = FocusedCaret();
@@ -292,7 +295,7 @@ public sealed class UiaReader
     }
 
     /// <summary>D122: the caret is back: collapsed, with <paramref name="beforeTail"/> and the typed tail right before it.</summary>
-    public bool PlaceReturned(string beforeTail)
+    public bool PlaceReturned(string beforeTail, string? afterBefore = null)
     {
         try
         {
@@ -301,7 +304,18 @@ public sealed class UiaReader
             var r = caret.Clone();
             int n = Elements(beforeTail) + _placeTailUnits;
             if (r.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Character, -n) != -n) return false;
-            return Text(r) == GlobalAutocorrect.Core.Targets.TextNorm.Normalise(beforeTail) + _placeTail;
+            if (Text(r) != GlobalAutocorrect.Core.Targets.TextNorm.Normalise(beforeTail) + _placeTail) return false;
+            // D201: the end of the line above and the start of the empty line below show the same text before them; the
+            // text after tells them apart (one more line break at the wrong one).
+            if (_placeBreakLeftOut && afterBefore is not null)
+            {
+                string want = GlobalAutocorrect.Core.Targets.TextNorm.Normalise(afterBefore);
+                int k = Math.Min(want.Length, 40) + 1;
+                var a = caret.Clone();
+                a.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_End, TextUnit.TextUnit_Character, k);
+                if (Text(a) != want[..Math.Min(want.Length, k)]) return false;
+            }
+            return true;
         }
         catch (Exception e) when (IsUiaFailure(e)) { return false; }
     }

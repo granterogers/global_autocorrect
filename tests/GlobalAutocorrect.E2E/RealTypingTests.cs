@@ -25,7 +25,18 @@ namespace GlobalAutocorrect.E2E;
 public sealed class RealTypingTests
 {
     /// <summary>The messages typed, and the right answer for each noisy word in them (the model stand-in's whole knowledge).</summary>
-    private sealed record Script(IReadOnlyList<(string Noisy, string Clean)> Lines, IReadOnlyDictionary<string, string> Fixes);
+    private sealed record Script(IReadOnlyList<(string Noisy, string Clean)> Lines, IReadOnlyDictionary<string, string> Fixes)
+    {
+        /// <summary>D195: line breaks inside a message after each line (Shift+Enter, as in a chat box); 0: the message ends (Enter).</summary>
+        public IReadOnlyList<int> InnerBreaks { get; init; } = [];
+    }
+
+    /// <summary>
+    /// D195 (GA_RT_SHAPES=1): the generated messages (data/eval/shapes.jsonl): emails with a greeting line, paragraphs and a
+    /// sign-off, chat bursts, lists, one-line replies. Each of a message's lines is scored on its own; the breaks inside a
+    /// message are typed with Shift+Enter.
+    /// </summary>
+    private static readonly bool ShapesSet = Environment.GetEnvironmentVariable("GA_RT_SHAPES") == "1";
 
     /// <summary>
     /// D130 (GA_RT_VARIED=1, the stress runs): each seed types its own messages, 3–6 of them, picked at random from the
@@ -61,42 +72,61 @@ public sealed class RealTypingTests
     {
         var rnd = new Random(seed);
         int want = seed == 0 ? 4 : rnd.Next(3, 7);
-        var source = File.ReadLines(Path.Combine(Desk.Repo, "data", "eval", "tuning.jsonl")).ToList();
+        var source = File.ReadLines(Path.Combine(Desk.Repo, "data", "eval", ShapesSet ? "shapes.jsonl" : "tuning.jsonl")).ToList();
+        var breaks = new List<int>();
         if (seed != 0) source = source.OrderBy(_ => rnd.Next()).ToList();
         var lines = new List<(string, string)>();
+        int messages = 0;
         var fixes = new Dictionary<string, string>(StringComparer.Ordinal);
         var correct = new HashSet<string>(StringComparer.Ordinal);
         var targets = new HashSet<string>(StringComparer.Ordinal);   // D183: every correction so far
         foreach (var json in source)
         {
             using var doc = JsonDocument.Parse(json);
-            string noisy = doc.RootElement.GetProperty("noisy").GetString()!, clean = doc.RootElement.GetProperty("clean").GetString()!;
-            string[] n = noisy.Split(' '), c = clean.Split(' ');
-            if (noisy == clean || n.Length != c.Length || noisy.Length is < 60 or > 150 || n.Any(w => w.Length == 0)) continue;
+            string noisyAll = doc.RootElement.GetProperty("noisy").GetString()!, cleanAll = doc.RootElement.GetProperty("clean").GetString()!;
+            string[] nl = noisyAll.Split('\n'), cl = cleanAll.Split('\n');
+            if (noisyAll == cleanAll || nl.Length != cl.Length || noisyAll.Length < (ShapesSet ? 8 : 60) || noisyAll.Length > (ShapesSet ? 420 : 150)) continue;
             // Only typos inside words (or a space moved by one), so each typed word lines up with the word it should be:
             // "att end training day n" has the right word count for "attend the training day in" but doesn't line up.
             var ops = doc.RootElement.GetProperty("ops").EnumerateArray().Select(o => o.GetString()).ToList();
-            if (ops.Any(o => o is not ("neighbour" or "double" or "swap" or "drop" or "misplace" or "apostrophe" or "lowercase"))) continue;
-            if (n.Zip(c).Any(p => p.First != p.Second && Distance(p.First, p.Second) > 2)) continue;
-            var mine = new Dictionary<string, string>(StringComparer.Ordinal);
-            bool clash = false;
-            for (int i = 0; i < n.Length && !clash; i++)
+            if (ops.Any(o => o is not ("neighbour" or "double" or "swap" or "drop" or "misplace" or "apostrophe" or "lowercase")
+                             && !(ShapesSet && o is "insert" or "triple" or "short-word"))) continue;
+            // The message's non-empty lines, each with the breaks typed after it (D195).
+            var msg = new List<(string N, string C, int After)>();
+            for (int k = 0; k < nl.Length; k++)
             {
-                if (n[i] == c[i]) clash = fixes.ContainsKey(n[i]) || mine.ContainsKey(n[i]);
-                else clash = correct.Contains(n[i]) || (fixes.TryGetValue(n[i], out var f) && f != c[i]) || (mine.TryGetValue(n[i], out var m) && m != c[i])
-                    // D183: no chains: this correction isn't a typo elsewhere, and this typo isn't a correction elsewhere.
-                    || fixes.ContainsKey(c[i]) || mine.ContainsKey(c[i]) || targets.Contains(n[i]) || mine.ContainsValue(n[i]);
-                if (!clash && n[i] != c[i]) mine[n[i]] = c[i];
+                if (cl[k].Length == 0) { if (msg.Count > 0) msg[^1] = msg[^1] with { After = msg[^1].After + 1 }; continue; }
+                msg.Add((nl[k], cl[k], k < nl.Length - 1 ? 1 : 0));
             }
-            if (clash || mine.Count < 2) continue;
+            if (msg.Count == 0 || msg.Any(m => m.N.Length == 0)) continue;
+            var mine = new Dictionary<string, string>(StringComparer.Ordinal);
+            var mineCorrect = new List<string>();
+            bool clash = false;
+            foreach (var (noisy, clean, _) in msg)
+            {
+                string[] n = noisy.Split(' '), c = clean.Split(' ');
+                if (n.Length != c.Length || n.Any(w => w.Length == 0) || n.Zip(c).Any(p => p.First != p.Second && Distance(p.First, p.Second) > 2)) { clash = true; break; }
+                for (int i = 0; i < n.Length && !clash; i++)
+                {
+                    if (n[i] == c[i]) clash = fixes.ContainsKey(n[i]) || mine.ContainsKey(n[i]);
+                    else clash = correct.Contains(n[i]) || mineCorrect.Contains(n[i]) || (fixes.TryGetValue(n[i], out var f) && f != c[i]) || (mine.TryGetValue(n[i], out var m) && m != c[i])
+                        // D183: no chains: this correction isn't a typo elsewhere, and this typo isn't a correction elsewhere.
+                        || fixes.ContainsKey(c[i]) || mine.ContainsKey(c[i]) || targets.Contains(n[i]) || mine.ContainsValue(n[i]);
+                    if (!clash && n[i] != c[i]) mine[n[i]] = c[i];
+                    if (!clash && n[i] == c[i]) mineCorrect.Add(n[i]);
+                }
+                if (clash) break;
+            }
+            if (clash || mine.Count < (ShapesSet ? 1 : 2)) continue;
             foreach (var (k, v) in mine) fixes[k] = v;
             targets.UnionWith(mine.Values);
-            for (int i = 0; i < n.Length; i++) if (n[i] == c[i]) correct.Add(n[i]);
-            lines.Add((noisy, clean));
-            if (lines.Count == want) break;
+            correct.UnionWith(mineCorrect);
+            foreach (var (noisy, clean, after) in msg) { lines.Add((noisy, clean)); breaks.Add(after); }
+            messages++;
+            if (messages == want) break;
         }
-        Assert.Equal(want, lines.Count);
-        return new Script(lines, fixes);
+        Assert.Equal(want, messages);
+        return new Script(lines, fixes) { InnerBreaks = breaks };
     }
 
     /// <summary>D130: now and then (about one answer in three), one of the ways real models go wrong.</summary>
@@ -173,7 +203,7 @@ public sealed class RealTypingTests
     {
         get
         {
-            string[] all = ["notepad", "wpf", "textarea", "contenteditable", "prosemirror", "lexical", "ckeditor", "quill", "tinymce", "slate", "intercom", "email", "chat", "teams"];   // D126: "teams": CKEditor in WebView2, as new Teams   // D113: Intercom and Claude/ChatGPT stand-ins; D122: Intercom email, signature below
+            string[] all = ["notepad", "wpf", "winforms", "textarea", "contenteditable", "prosemirror", "lexical", "ckeditor", "quill", "tinymce", "slate", "intercom", "email", "chat", "teams"];   // D126: "teams": CKEditor in WebView2, as new Teams   // D113: Intercom and Claude/ChatGPT stand-ins; D122: Intercom email, signature below
             var only = Environment.GetEnvironmentVariable("GA_RT_EDITORS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             int repeat = int.TryParse(Environment.GetEnvironmentVariable("GA_RT_REPEAT"), out int r) && r > 1 ? r : 1;
             var data = new TheoryData<string>();
@@ -204,6 +234,18 @@ public sealed class RealTypingTests
             TypeLikeAPerson(script, seed);
             text = Settle(() => box.Text);
         }
+        else if (Support.AppEditors.Handles(editor))
+        {
+            // D198: the apps installed in the sandbox (Firefox, VS Code, Notepad++, Obsidian, LibreOffice) and WinForms boxes.
+            using var box = Support.AppEditors.Open(editor, run);
+            TypeLikeAPerson(script, seed);
+            if (box.LiveRead) text = Settle(box.Read);
+            else
+            {
+                Thread.Sleep(8000);   // read once, after the fixes: a select-all mid-fix would be the test's own damage
+                text = box.Read();
+            }
+        }
         else if (editor == "wpf")
         {
             using var box = new DesktopTests.WpfBox();
@@ -228,7 +270,7 @@ public sealed class RealTypingTests
             var (browser, page, pw) = await BrowserTests.Open(editor);
             try
             {
-                TypeLikeAPerson(script, seed);
+                TypeLikeAPerson(script, seed, shiftBreaks: editor is "chat");   // Intercom: Enter is a new paragraph
                 text = Settle(() => page.EvaluateAsync<string>(ShownText).GetAwaiter().GetResult());
             }
             finally
@@ -245,7 +287,12 @@ public sealed class RealTypingTests
         // D109: CKEditor must be retyped, so fixes on an earlier line are skipped there by design (a miss, never damage).
         // D117: in the chat box Enter sends the message, so a fix that wasn't in before it was sent can't be made (a miss).
         // D130: a misbehaving model's whole answer is often refused (more than half the words changed, 4.5.d), fixes with it.
-        int allowedMisses = Adversary ? score.NeedFix : editor is "chat" ? score.NeedFix / 2 : score.NeedFix / 20;   // D158: a misbehaving model counts only damage, in the chat box too (its check came first)   // D141: with a misbehaving model only damage counts: refusing its answers is the point   // D125: CKEditor (Teams) is placed now, no longer retyped
+        // D201: where the brain keeps fixes on the caret's own line (Firefox's rich editors, Obsidian), a fix for the line
+        // above is refused on purpose: a miss, never damage. D199: where the app can't read the field (Firefox's ProseMirror
+        // and Lexical, LibreOffice), it must leave it alone: only damage counts.
+        bool leftAlone = editor is "firefox-prosemirror" or "firefox-lexical" or "libreoffice";
+        bool sameLine = editor is "firefox" or "firefox-contenteditable" or "obsidian";
+        int allowedMisses = Adversary || leftAlone || (ShapesSet && editor is "chat") ? score.NeedFix : sameLine ? score.NeedFix / 2 : editor is "chat" ? score.NeedFix / 2 : score.NeedFix / 20;   // D195: the generated chat messages are a line or two, sent on Enter before a fix can arrive (D117): only damage counts   // D158: a misbehaving model counts only damage, in the chat box too (its check came first)   // D141: with a misbehaving model only damage counts: refusing its answers is the point   // D125: CKEditor (Teams) is placed now, no longer retyped
         Assert.True(desyncs == 0 && score.Damaged.Count == 0 && score.Missed <= allowedMisses,
             $"{editor}: fixed {score.Fixed}/{score.NeedFix}, missed {score.Missed}, damaged {score.Damaged.Count} " +
             $"[{string.Join("; ", score.Damaged)}], missed words [{string.Join("; ", score.MissedWords)}], desyncs {desyncs}, verify failures {verifyFails}; {app.Diagnostics()}");
@@ -278,7 +325,8 @@ public sealed class RealTypingTests
     private static Result Score(Script script, string text)
     {
         // An editor's own smart quotes (ProseMirror turns ' into ’) are the editor's doing, not damage.
-        var got = text.Replace("\r\n", "\n").Replace('\r', '\n').Replace(' ', ' ').Replace('’', '\'').Replace('‘', '\'')
+        // D195: invisible characters aside: Slate fills a blank line with U+FEFF, which counted as a line of text.
+        var got = text.Replace('\uFEFF'.ToString(), "").Replace('\u200B'.ToString(), "").Replace("\r\n", "\n").Replace('\r', '\n').Replace(' ', ' ').Replace('’', '\'').Replace('‘', '\'')
             .Split('\n').Select(l => l.TrimEnd()).Where(l => l.Length > 0).ToList();
         int need = 0, fixedCount = 0, missed = 0;
         var damaged = new List<string>();
@@ -363,7 +411,7 @@ public sealed class RealTypingTests
         Thread.Sleep(rnd.Next(45, 140));
     }
 
-    private static void TypeLikeAPerson(Script script, int seed)
+    private static void TypeLikeAPerson(Script script, int seed, bool shiftBreaks = false)
     {
         var rnd = new Random(seed);
         var habits = new Random(seed * 7919);   // its own stream, so seed 1 without chaos types exactly as before
@@ -404,8 +452,24 @@ public sealed class RealTypingTests
                 if (ch == ' ' && rnd.Next(10) == 0) Thread.Sleep(rnd.Next(300, 900));   // a short think, never 1.5 s (4.6.b)
                 if (Chaos && ch == ' ' && habits.Next(14) == 0) Thread.Sleep(habits.Next(1600, 3000));   // a real pause mid-message
             }
-            if (l < script.Lines.Count - 1)
+            int inner = l < script.InnerBreaks.Count ? script.InnerBreaks[l] : 0;
+            if (inner > 0 && l < script.Lines.Count - 1)
             {
+                // D195: a break inside a message: Shift+Enter in a chat box (where Enter sends), Enter everywhere else
+                // (Shift+Enter there is a soft line break, which a rich text box keeps on the same paragraph).
+                for (int b = 0; b < inner; b++)
+                {
+                    if (shiftBreaks) { Press(0x10, up: false); Thread.Sleep(rnd.Next(20, 60)); }
+                    Tap(0x0D, rnd);
+                    if (shiftBreaks) Press(0x10, up: true);
+                    Thread.Sleep(rnd.Next(80, 250));
+                }
+            }
+            else if (l < script.Lines.Count - 1)
+            {
+                // D195: people stop when a message is done, to read it over before sending it or starting the next; a fix
+                // on an earlier line waits for such a pause (D117). Without it, every sign-off fix expired.
+                if (ShapesSet) Thread.Sleep(rnd.Next(2000, 3500));
                 Press(0x0D, up: false);
                 Thread.Sleep(rnd.Next(15, 45));
                 Press(0x0D, up: true);

@@ -49,6 +49,22 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
 
     /// <summary>D97: in a program whose reads are slow, the suggestion reads only the last few words.</summary>
     /// <summary>D164: a field's editor class for the log (which editors can't be read), shortened; never its text.</summary>
+    /// <summary>D201: focus on one of this app's own windows (screen tests saw typing lost to one): its class and title,
+    /// which are the app's own words.</summary>
+    private static string OwnWindow(string process)
+    {
+        if (!string.Equals(process, Process.GetCurrentProcess().ProcessName, StringComparison.OrdinalIgnoreCase)) return "";
+        nint h = NativeMethods.GetForegroundWindow();
+        var cls = new System.Text.StringBuilder(128); var title = new System.Text.StringBuilder(128);
+        _ = GetClassNameW(h, cls, cls.Capacity); _ = GetWindowTextW(h, title, title.Capacity);
+        return $" own-window={FieldClass(cls.ToString())}/{FieldClass(title.ToString())}";
+    }
+
+#pragma warning disable SYSLIB1054
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetClassNameW(nint h, System.Text.StringBuilder s, int n);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] private static extern int GetWindowTextW(nint h, System.Text.StringBuilder s, int n);
+#pragma warning restore SYSLIB1054
+
     private static string FieldClass(string? c) => string.IsNullOrWhiteSpace(c) ? "-" : (c.Length > 40 ? c[..40] : c).Replace(' ', '.');
 
     public TextWindow ReadForSuggestion(bool light) =>
@@ -75,7 +91,7 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
         // D105: why a field is left alone, once per change (program name and a status, never text): in Windows Sandbox
         // the screen tests made no fixes at all, and nothing said why.
         string why = $"{s.ProcessName} {status}";
-        if (why != _lastStatus) { _lastStatus = why; if (status != TargetStatus.Ok) diagnose?.Invoke($"read: app={s.ProcessName} status={status} field={FieldClass(s.ClassName)} (D105, D164: the kind of editor, never text)"); }
+        if (why != _lastStatus) { _lastStatus = why; if (status != TargetStatus.Ok) diagnose?.Invoke($"read: app={s.ProcessName} status={status} field={FieldClass(s.ClassName)}{OwnWindow(s.ProcessName)}{(s.Source.StartsWith("ia2:", StringComparison.Ordinal) ? " via=" + s.Source : "")} (D105, D164: the kind of editor, never text)"); }
         if (status != TargetStatus.Ok) return TextWindow.Unavailable(status, id);
         _lastPid = s.ProcessId;
         NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), out uint fg);
@@ -184,7 +200,18 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
         NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), out uint pid);
         if (!SameFocus(pid)) return false;
         var tails = TextNorm.FieldTails(LastSnapshot?.Before ?? "", original, tail);
-        if (tails.Count == 0) { Refuse("tail-not-found"); return false; }
+        if (tails.Count == 0)
+        {
+            // D201: in screen tests only, the shapes (a letter is "a", a line break "⏎", never the text) of what was typed
+            // after the fix and of the field's end, to see how an editor reports a paragraph break.
+            if (Environment.GetEnvironmentVariable("GA_E2E") == "1")
+            {
+                string b = LastSnapshot?.Before ?? "";
+                diagnose?.Invoke($"place tail: want=[{Shape(tail)}] field=[{Shape(b[Math.Max(0, b.Length - tail.Length - 6)..])}] (D201, shapes only)");
+            }
+            Refuse("tail-not-found");
+            return false;
+        }
         _beforeWrite = LastSnapshot?.Before ?? "";
         long started = Stopwatch.GetTimestamp();
         GlobalAutocorrect.Windows.Input.KeyHold.Begin();
@@ -192,7 +219,10 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
         {
             // Counted before the hold decides, so an unchanged count means no key got past it to the app.
             if ((KeySeq is not null && KeySeq() != expectedKeySeq) || ModifiersDown?.Invoke() == true) { LastEditBlocked = true; return false; }
-            if (!worker.Invoke(r => r.PlaceSelectFix(original, tails), false)) { Refuse("not-found"); return false; }
+            // D201: the tail found only without its last line break (Chromium at the start of an empty paragraph).
+            bool breakLeftOut = !tails[0].EndsWith('\n') && TextNorm.Comparable(tail).EndsWith('\n');
+            string afterWrite = LastSnapshot?.After ?? "";
+            if (!worker.Invoke(r => r.PlaceSelectFix(original, tails, breakLeftOut), false)) { Refuse("not-found"); return false; }
             bool NotSelected()
             {
                 worker.Invoke(r => r.PlaceReturn(0, fixUntouched: true), false);
@@ -215,12 +245,12 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
             bool typed = Until(Core.Learning.Tunables.PlaceTypedWaitMs.Int, () => worker.Invoke(r => r.PlaceTyped(replacement), false));
             bool back = false;
             for (int attempt = 0; attempt < 2 && !back; attempt++)
-                back = worker.Invoke(r => r.PlaceReturn(attempt), false) && Until(Core.Learning.Tunables.PlaceReturnWaitMs.Int, () => worker.Invoke(r => r.PlaceReturned(replacement), false));
+                back = worker.Invoke(r => r.PlaceReturn(attempt), false) && Until(Core.Learning.Tunables.PlaceReturnWaitMs.Int, () => worker.Invoke(r => r.PlaceReturned(replacement, afterWrite), false));
             // D137 (Teams, 16 Nov: the fix went in, the caret couldn't be shown back, and the held keys were replayed at the
             // fix): when the user was typing at the very end of the field, Ctrl+End puts the caret there whatever the
             // field reports, before any held key is let go.
             if (!back && TextNorm.Comparable(LastSnapshot?.After ?? "x").Length == 0 && SendInputWriter.Tagged.CtrlEnd())
-                back = Until(Core.Learning.Tunables.PlaceReturnWaitMs.Int, () => worker.Invoke(r => r.PlaceReturned(replacement), false));
+                back = Until(Core.Learning.Tunables.PlaceReturnWaitMs.Int, () => worker.Invoke(r => r.PlaceReturned(replacement, afterWrite), false));
             timings?.Record("write.placed", Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             if (!typed || !back) diagnose?.Invoke($"place: app={LastSnapshot?.ProcessName ?? "?"} typed={typed} back={back} (D122, no text)");
             _placedReplacement = replacement;   // D151: for the check, in case it went in beside the word
@@ -232,6 +262,9 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
             if (replayed > 0 && Environment.GetEnvironmentVariable("GA_E2E") == "1") diagnose?.Invoke($"place: replayed {replayed / 2} held keys (D122)");
         }
     }
+
+    /// <summary>D201: a text's shape for screen-test diagnostics: letters "a", digits "9", spaces "_", line breaks "⏎", CR "␍", objects "▣".</summary>
+    private static string Shape(string s) => new(s.Select(c => char.IsLetter(c) ? 'a' : char.IsDigit(c) ? '9' : c switch { ' ' => '_', '\n' => '⏎', '\r' => '␍', '\uFFFC' => '▣', _ => char.IsControl(c) ? '?' : c }).ToArray());
 
     private void Refuse(string why)
     {

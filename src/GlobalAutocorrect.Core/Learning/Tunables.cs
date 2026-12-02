@@ -117,6 +117,12 @@ public static class Tunables
     public static readonly Tunable RuleNoDoubledPunctuation = Define("Rules.NoDoubledPunctuation", 1, 0, 1, "D136: a mark is never added beside the same mark (\",,\")");
     public static readonly Tunable RuleOneWordLine = Define("Rules.OneWordLine", 1, 0, 1, "D110: on a line of one word, fixing it is not a rewrite (\"Thakms,\")");
     public static readonly Tunable AiKeepTypedCapital = Define("Ai.KeepTypedCapital", 1, 0, 1, "D193: an AI spelling fix keeps the capital the user typed (\"Best Wihes,\" → \"Best Wishes,\", not \"Best wishes,\")");
+    public static readonly Tunable RuleKeepLineEndMark = Define("Rules.KeepLineEndMark", 1, 0, 1, "D196: a \",\" \";\" or \":\" ending a line (a greeting, a sign-off, a list's lead-in) is never removed or replaced");
+    public static readonly Tunable RuleCapitalisationOnlyCase = Define("Rules.CapitalisationOnlyCase", 1, 0, 1, "D197: a capital fix changes the case of letters and nothing else (a list's \"- \" was dropped with one)");
+    public static readonly Tunable AppsProseInCodeEditors = Define("Apps.ProseInCodeEditors", 1, 0, 1, "D198: VS Code, Notepad++ and other code editors are corrected on a prose file (.md, .txt, untitled), never on code");
+    public static readonly Tunable AppsScintillaReader = Define("Apps.ScintillaReader", 1, 0, 1, "D199: Notepad++ and other Scintilla editors are read with their own window messages (they give UI Automation no text)");
+    public static readonly Tunable AppsIa2Reader = Define("Apps.Ia2Reader", 1, 0, 1, "D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text)");
+    public static readonly Tunable PlaceTailWithoutLastBreak = Define("Place.TailWithoutLastBreak", 0, 0, 1, "D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely");
     public static readonly Tunable RuleOneChangeLineWords = Define("Rules.OneChangeLineWords", 2, 1, 3, "D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed (\"Best Wihes,\")");
     public static readonly Tunable InstantContractions = Define("Instant.Contractions", 1, 0, 1, "D172: a contraction typed without its apostrophe becomes that contraction (\"wasnt\" → \"wasn't\")");
     public static readonly Tunable InstantHeldShift = Define("Instant.HeldShift", 1, 0, 1, "D96: Shift held into the second letter is fixed (\"THe\" → \"The\")");

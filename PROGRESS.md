@@ -245,3 +245,11 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D192 (4.5.a):** a two-word line can have one word fixed ("Best Wihes," → "Best Wishes,"; Intercom report). `Rules.OneChangeLineWords`. 1 test.
 - **D193 (4.5):** an AI spelling fix keeps the capital the user typed ("Best Wihes," → "Best Wishes,", not "Best wishes,"). `Ai.KeepTypedCapital`. 3 tests.
 - **D194 (4.5.c):** an edit never makes an all-capitals word the user didn't type ("MMMum," → "MUM,"; stress run 85). `Rules.NoNewAllCaps`. 1 test.
+- **D195 (6.1, 11.1):** generated messages in real shapes (emails with greeting and sign-off, chat, lists, one-liners), slips aimed at sign-offs, capitals and two-letter words; `data/eval/shapes.jsonl`, eval by shape, typed in every editor with `-Shapes`. First run found D196 and D197.
+- **D196 (4.5.a):** a "," ";" or ":" ending a line is never removed or replaced ("Thank you," kept its comma). `Rules.KeepLineEndMark`. 6 tests.
+- **D197 (4.5):** a capital fix changes only case, and no fix removes a list bullet. `Rules.CapitalisationOnlyCase`. 4 tests.
+- **D198 (8.4, 4.1):** official installers of six apps fetched and signature-checked for the sandbox; app drivers for WinForms, Firefox, VS Code, Notepad++, Obsidian, LibreOffice; code editors corrected on prose files only. `Apps.ProseInCodeEditors`. 10 tests.
+- **D199 (10.6):** Notepad++ (Scintilla) and LibreOffice (IAccessible2) read their own way. `Apps.ScintillaReader`, `Apps.Ia2Reader`. 8 tests.
+- **D200 (4.6):** a program with a brain `write` rule is never placed; VS Code written with arrows. 1 test.
+- **D201 (4.6, 10.6):** brain `write` "same-line" (Firefox, Obsidian); a placed fix's tail found without the last line break (Edge ProseMirror, Intercom); tray notices in the diagnostics log. `Place.TailWithoutLastBreak`. 5 tests.
+- **D202 (5.6):** the tray's hidden window never visible or activated: the app starting (or updating) no longer takes the keyboard from the field being typed in. 1 test.

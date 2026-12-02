@@ -93,4 +93,21 @@ public class TargetGateTests
         var fullScreen = TargetGate.Create(new AppExclusions([]), isElevated: _ => false, foregroundIsFullScreen: () => true);
         Assert.Equal(TargetStatus.Excluded, fullScreen(Snap("notepad")));
     }
+
+    [Theory]
+    [InlineData("Code", "● notes.md - project - Visual Studio Code", true)]
+    [InlineData("Code", "README.markdown - docs - Visual Studio Code", true)]
+    [InlineData("Code", "Untitled-1 - Visual Studio Code", true)]
+    [InlineData("Code", "Program.cs - GlobalAutocorrect - Visual Studio Code", false)]
+    [InlineData("Code", "settings.json - Visual Studio Code", false)]
+    [InlineData("Code", "Welcome - Visual Studio Code", false)]
+    [InlineData("notepad++", "*new 1 - Notepad++", true)]
+    [InlineData("notepad++", @"C:\Users\me\todo.txt - Notepad++", true)]
+    [InlineData("notepad++", @"*C:\src\app.py - Notepad++", false)]
+    [InlineData("WindowsTerminal", "notes.md", false)]   // only code editors have the exception: a terminal stays excluded
+    public void R8_4_D198_ACodeEditorIsCorrectedOnlyOnAProseFile(string process, string title, bool corrected)
+    {
+        var gate = TargetGate.Create(new AppExclusions(AppExclusions.Defaults), isElevated: _ => false, foregroundIsFullScreen: () => false, foregroundTitle: () => title);
+        Assert.Equal(corrected ? null : TargetStatus.Excluded, gate(Snap(process)));
+    }
 }

@@ -26,6 +26,8 @@ param(
     [switch]$Chaos,     # D126: real-use typing habits, as the stress runs type
     [switch]$Varied,    # D130: each seed types its own messages from the tuning set
     [string]$Seed = '', # D143: the slot whose messages to type
+    [string]$Apps = '', # D198: apps to install first (firefox,vscode,notepadpp,obsidian,obs,libreoffice), from fetch-test-apps.ps1
+    [switch]$Shapes,    # D195: type the generated messages (data/eval/shapes.jsonl) instead of the tuning set's
 
     [switch]$KeepOpen
 )
@@ -47,6 +49,13 @@ Copy-Item (Join-Path $repo 'data\eval\tuning.jsonl') "$stage\repo\data\eval\"
 Copy-Item (Join-Path $repo 'GlobalAutocorrect.slnx') "$stage\repo\"
 Copy-Item (Join-Path $repo 'scripts\sandbox-mute.ps1') "$stage\mute.ps1"
 Copy-Item (Join-Path $repo 'scripts\sandbox-medium.ps1') "$stage\medium.ps1"
+Copy-Item (Join-Path $repo 'scripts\sandbox-apps.ps1') "$stage\apps.ps1"
+Copy-Item (Join-Path $repo 'data\eval\shapes.jsonl') "$stage\repo\data\eval\"
+foreach ($a in ($Apps -split ',' | Where-Object { $_ })) {
+    $src = Join-Path $env:LOCALAPPDATA "GlobalAutocorrect\cache\apps\$($a.Trim())"
+    if (-not (Test-Path $src)) { throw "No cached installer for $a`: run pwsh ./scripts/fetch-test-apps.ps1 first." }
+    Copy-Item $src "$stage\apps\$($a.Trim())" -Recurse
+}
 
 @"
 @echo off
@@ -64,6 +73,9 @@ set GA_RT_REPEAT=$Repeat
 set GA_RT_CHAOS=$(if ($Chaos) { '1' } else { '' })
 set GA_RT_VARIED=$(if ($Varied) { '1' } else { '' })
 set GA_RT_SEED=$Seed
+set GA_RT_SHAPES=$(if ($Shapes) { '1' } else { '' })
+rem D198: no Windows toasts (an app installed, a tip): one took the keyboard mid-test and the typing went to the shell.
+reg add HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications /v ToastEnabled /t REG_DWORD /d 0 /f > nul 2>&1
 powershell -NoProfile -Command "Set-WinUserLanguageList -LanguageList en-GB -Force; Set-WinDefaultInputMethodOverride -InputTip '0809:00000809'" > C:\ga\out\setup.log 2>&1
 C:\ga\e2e\GlobalAutocorrect.E2E.exe -class $($Filter -replace ',', ' -class ') > C:\ga\out\run.log 2>&1
 echo %ERRORLEVEL% > C:\ga\out\done.txt
@@ -127,6 +139,11 @@ try {
     }
     # Never a sound on the user's PC: mute the sandbox before anything runs (it starts with sound on).
     wsb exec --id $id -c 'cmd /c powershell -NoProfile -ExecutionPolicy Bypass -File C:\ga\mute.ps1 > C:\ga\out\mute.log 2>&1' -r ExistingLogin | Out-Null
+    if ($Apps) {
+        # D198: installers need administrator, which the sandbox's user is; the tests themselves run at medium below.
+        wsb exec --id $id -c "cmd /c powershell -NoProfile -ExecutionPolicy Bypass -File C:\ga\apps.ps1 -Apps $Apps > C:\ga\out\apps-run.log 2>&1" -r ExistingLogin | Out-Null
+        "installed: $((Get-Content "$stage\out\apps.log" -ErrorAction SilentlyContinue) -join ' | ')"
+    }
     "sandbox ready ($((Get-Content "$stage\out\mute.log" -ErrorAction SilentlyContinue) -join ' ')); running $Filter"
     # Everything in the sandbox runs as administrator, which the app refuses (10.8), and an elevated run would not stand
     # in for the user anyway: run the tests, and so the app, Edge and Notepad they start, at medium integrity (D105).
