@@ -25,6 +25,16 @@ public sealed class InstantApostropheTests
         Assert.Equal(expected, c.TryCorrect(typed, isSentenceStart: false));
     }
 
+    [Theory]
+    [InlineData("oer")]    // meant "over": never the poetic "o'er"
+    [InlineData("neer")]   // "ne'er"
+    [InlineData("eer")]    // "e'er"
+    public void R4_3_D204_APoeticApostropheWordIsNeverAContraction(string typed)
+    {
+        var c = new InstantCorrector(HunspellTests.Shared, Suggester.Value, _ => false);
+        Assert.DoesNotContain('\'', c.TryCorrect(typed, isSentenceStart: false) ?? "");
+    }
+
     [Fact]
     public void R4_3_D172_ASentenceStartKeepsItsCapital()
     {

@@ -76,6 +76,9 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         return MatchCase(word, pick);
     }
 
+    /// <summary>D204: what follows the apostrophe in a contraction ("wasn't", "it's", "we're", "I've", "you'll", "I'd", "I'm", "o'clock").</summary>
+    private static readonly HashSet<string> ContractionEndings = new(StringComparer.Ordinal) { "t", "s", "re", "ve", "ll", "d", "m", "clock" };
+
     /// <summary>D172: the one word made by adding an apostrophe ("wasnt" → "wasn't", "im" → "I'm"), or null.</summary>
     private string? WithApostrophe(string lower)
     {
@@ -84,6 +87,9 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         for (int i = 1; i < lower.Length; i++)
         {
             string c = lower[..i] + "'" + lower[i..];
+            // D204 (stress fuzzer: "oer", meant "over", became "o'er"): only a real contraction's ending, not the poetic
+            // words the dictionary also has ("o'er", "ne'er", "e'er").
+            if (!ContractionEndings.Contains(lower[i..])) continue;
             if (lower[0] == 'i' && i == 1 && speller.IsValid("I" + c[1..])) c = "I" + c[1..];   // the dictionary has "I'm", not "i'm"
             else if (!speller.IsValid(c)) continue;
             if (found is not null) return null;   // two readings: the AI decides

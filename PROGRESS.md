@@ -253,3 +253,5 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D200 (4.6):** a program with a brain `write` rule is never placed; VS Code written with arrows. 1 test.
 - **D201 (4.6, 10.6):** brain `write` "same-line" (Firefox, Obsidian); a placed fix's tail found without the last line break (Edge ProseMirror, Intercom); tray notices in the diagnostics log. `Place.TailWithoutLastBreak`. 5 tests.
 - **D202 (5.6):** the tray's hidden window never visible or activated: the app starting (or updating) no longer takes the keyboard from the field being typed in. 1 test.
+- **D203 (4.5, 4.6, 11.1):** stress fuzzer with a right answer: every kind of line and list, clicks back, overtyping, Ctrl+Backspace, paste; fails on any damage; fix delivery by kind. 1 test (120 sessions; 3,000 run).
+- **D204 (4.3):** a contraction is only a real one ("oer" no longer becomes "o'er"). 3 tests.
