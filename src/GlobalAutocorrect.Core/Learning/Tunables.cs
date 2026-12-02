@@ -112,6 +112,7 @@ public static class Tunables
     public static readonly Tunable RuleNoSplitOfValidWord = Define("Rules.NoSplitOfValidWord", 1, 0, 1, "D37: a space never splits a real word (\"inorganic\" → \"in organic\")");
     public static readonly Tunable RuleUnitAfterNumber = Define("Rules.UnitAfterNumber", 1, 0, 1, "D133: a short known word after a number is a unit, never changed (\"10 mins\")");
     public static readonly Tunable RuleNoSpellingVariant = Define("Rules.NoSpellingVariant", 1, 0, 1, "D133: a correctly spelled word is never swapped for its other spelling (\"colour\" → \"color\")");
+    public static readonly Tunable RuleNoNewAllCaps = Define("Rules.NoNewAllCaps", 1, 0, 1, "D194: an edit never makes an all-capitals word out of one the user didn't type in capitals (\"MMMum,\" → \"MUM,\")");
     public static readonly Tunable RuleNoRepeatedWord = Define("Rules.NoRepeatedWord", 1, 0, 1, "D148: an edit never makes the same word twice in a row (\"by by\")");
     public static readonly Tunable RuleNoDoubledPunctuation = Define("Rules.NoDoubledPunctuation", 1, 0, 1, "D136: a mark is never added beside the same mark (\",,\")");
     public static readonly Tunable RuleOneWordLine = Define("Rules.OneWordLine", 1, 0, 1, "D110: on a line of one word, fixing it is not a rewrite (\"Thakms,\")");

@@ -21,6 +21,7 @@ public enum RejectReason
     SpellingVariant,    // D133
     AfterNumber,        // D133
     RepeatsAWord,       // D148
+    NewAllCaps,         // D194
 }
 
 public sealed record EditVerdict(TextEdit Edit, bool Accepted, RejectReason Reason);
@@ -161,6 +162,11 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
             // D148 (stress run, a model that repeats a word: "by th" → "by by the"): an edit never makes the same word twice
             // in a row where the user hadn't typed it twice.
             if (Learning.Tunables.RuleNoRepeatedWord.On && MakesRepeat(origTokens, e)) return RejectReason.RepeatsAWord;
+            // D194 (stress run, "MMMum," arrived as "MUM,"): an edit never makes an all-capitals word out of one the user
+            // didn't type in capitals. A capital nobody typed is a stupid mistake. Real caps words (IT, NASA) typed as such stay.
+            if (Learning.Tunables.RuleNoNewAllCaps.On && e.OriginalWords.Count == e.NewWords.Count
+                && e.OriginalWords.Zip(e.NewWords).Any(p => IsAllCaps(p.Second) && !IsAllCaps(p.First)))
+                return RejectReason.NewAllCaps;
             switch (e.Kind)
             {
                 // D37: a space never splits a real word: "inorganic" → "in organic" keeps every letter but changes the
@@ -183,6 +189,12 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
 
         var reason = Why();
         return new EditVerdict(e, reason == RejectReason.None, reason);
+    }
+
+    private static bool IsAllCaps(string w)
+    {
+        var letters = w.Where(char.IsLetter).ToList();
+        return letters.Count >= 2 && letters.All(char.IsUpper);
     }
 
     /// <summary>

@@ -29,6 +29,15 @@ public sealed class EditRulesTests
     private static string Apply(string a, RuleResult r) => TextEdit.ApplyAll(a, r.Accepted);
 
     [Fact]
+    public void R4_5_c_NeverMakesAnAllCapitalsWordTheUserDidNotType()
+    {
+        // D194: "MMMum," became "MUM," in a stress run.
+        const string a = "I sent the repotr";
+        Assert.DoesNotContain("REPORT", Apply(a, Run(a, "I sent the REPORT")));
+        Assert.Equal("I sent the report", Apply(a, Run(a, "I sent the report")));
+    }
+
+    [Fact]
     public void R4_5_a_AcceptsCharacterSimilarWord()
     {
         Assert.Equal("the cat sat", Apply("teh cat sat", Run("teh cat sat", "the cat sat")));

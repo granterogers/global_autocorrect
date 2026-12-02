@@ -97,6 +97,7 @@ Switches are 1 (on) or 0 (off).
 | `Rules.NoSplitOfValidWord` | 1 | 0–1 | D37: a space never splits a real word ("inorganic" → "in organic") |
 | `Rules.UnitAfterNumber` | 1 | 0–1 | D133: a short known word after a number is a unit, never changed ("10 mins") |
 | `Rules.NoSpellingVariant` | 1 | 0–1 | D133: a correctly spelled word is never swapped for its other spelling ("colour" → "color") |
+| `Rules.NoNewAllCaps` | 1 | 0–1 | D194: an edit never makes an all-capitals word out of one the user didn't type in capitals ("MMMum," → "MUM,") |
 | `Rules.NoRepeatedWord` | 1 | 0–1 | D148: an edit never makes the same word twice in a row ("by by") |
 | `Rules.NoDoubledPunctuation` | 1 | 0–1 | D136: a mark is never added beside the same mark (",,") |
 | `Rules.OneWordLine` | 1 | 0–1 | D110: on a line of one word, fixing it is not a rewrite ("Thakms,") |

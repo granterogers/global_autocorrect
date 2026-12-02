@@ -244,3 +244,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D191 (10.6):** with the page reported as focused but the caret in a text box on it (LinkedIn), the box is read, not the page around it. E2E test on a LinkedIn-like page.
 - **D192 (4.5.a):** a two-word line can have one word fixed ("Best Wihes," → "Best Wishes,"; Intercom report). `Rules.OneChangeLineWords`. 1 test.
 - **D193 (4.5):** an AI spelling fix keeps the capital the user typed ("Best Wihes," → "Best Wishes,", not "Best wishes,"). `Ai.KeepTypedCapital`. 3 tests.
+- **D194 (4.5.c):** an edit never makes an all-capitals word the user didn't type ("MMMum," → "MUM,"; stress run 85). `Rules.NoNewAllCaps`. 1 test.
