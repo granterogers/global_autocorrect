@@ -226,6 +226,10 @@ public sealed class RealTypingTests
         var misbehave = new Misbehaviour(seed);
         using var llm = new MockLlm(t => Adversary ? misbehave.Apply(Oracle(script, t)) : Oracle(script, t));
         using var app = new AppUnderTest(llm, label: $"realtyping-{run}");
+        // D206: the app at rest (started, nobody typing), then watched for the whole run: never the window in front, never
+        // a window that could take the focus; its CPU and memory recorded.
+        double startCpu = Support.AppWatch.IdleCpuShare(app.ProcessId, 3000);
+        using var watch = new Support.AppWatch(app.ProcessId);
         TestContext.Current.SendDiagnosticMessage($"{run}: seed {seed}, {script.Lines.Count} messages{(Adversary ? ", misbehaving model" : "")}");
         string text;
         if (editor == "teams")
@@ -283,7 +287,12 @@ public sealed class RealTypingTests
         long desyncs = app.Desyncs;   // 11.3.d: before the text
         var score = Score(script, text);
         string verifyFails = VerifyFailures(app);
-        Report(run, score, desyncs, verifyFails);
+        double typingCpu = watch.CpuShare();
+        double idleCpu = Support.AppWatch.IdleCpuShare(app.ProcessId, 3000);   // at rest, once the typing is done
+        watch.Dispose();
+        string windows;
+        lock (watch.Windows) windows = string.Join(", ", watch.Windows);
+        Report(run, score, desyncs, verifyFails, idleCpu, typingCpu, watch.PeakPrivateMb, watch.FocusTaken, windows);
         // D109: CKEditor must be retyped, so fixes on an earlier line are skipped there by design (a miss, never damage).
         // D117: in the chat box Enter sends the message, so a fix that wasn't in before it was sent can't be made (a miss).
         // D130: a misbehaving model's whole answer is often refused (more than half the words changed, 4.5.d), fixes with it.
@@ -293,6 +302,10 @@ public sealed class RealTypingTests
         bool leftAlone = editor is "firefox-prosemirror" or "firefox-lexical" or "libreoffice";
         bool sameLine = editor is "firefox" or "firefox-contenteditable" or "obsidian";
         int allowedMisses = Adversary || leftAlone || (ShapesSet && editor is "chat") ? score.NeedFix : sameLine ? score.NeedFix / 2 : editor is "chat" ? score.NeedFix / 2 : score.NeedFix / 20;   // D195: the generated chat messages are a line or two, sent on Enter before a fix can arrive (D117): only damage counts   // D158: a misbehaving model counts only damage, in the chat box too (its check came first)   // D141: with a misbehaving model only damage counts: refusing its answers is the point   // D125: CKEditor (Teams) is placed now, no longer retyped
+        Assert.True(watch.FocusTaken == 0 && windows.Length == 0, $"{editor}: the app took the focus ({watch.FocusTaken} samples) or showed a window [{windows}] (D206)");
+        // D206: budgets, from the first measured run (sandbox: typing 3-4% of a core, at rest about 1%, 200 MB), with room
+        // for slower machines: a change that makes the app heavier fails here.
+        Assert.True(typingCpu < 0.15 && idleCpu < 0.03 && watch.PeakPrivateMb < 400, $"{editor}: CPU while typing {typingCpu:P1} (budget 15%), at rest {idleCpu:P1} (3%), peak memory {watch.PeakPrivateMb} MB (400) (D206); at start {startCpu:P1}");
         Assert.True(desyncs == 0 && score.Damaged.Count == 0 && score.Missed <= allowedMisses,
             $"{editor}: fixed {score.Fixed}/{score.NeedFix}, missed {score.Missed}, damaged {score.Damaged.Count} " +
             $"[{string.Join("; ", score.Damaged)}], missed words [{string.Join("; ", score.MissedWords)}], desyncs {desyncs}, verify failures {verifyFails}; {app.Diagnostics()}");
@@ -374,14 +387,14 @@ public sealed class RealTypingTests
         return repaired > 0 ? $"{lines.Count} ({repaired} caret repaired)" : lines.Count.ToString();
     }
 
-    private static void Report(string editor, Result s, long desyncs, string verifyFails)
+    private static void Report(string editor, Result s, long desyncs, string verifyFails, double idleCpu = 0, double typingCpu = 0, long peakMb = 0, int focusTaken = 0, string windows = "")
     {
         string dir = Path.Combine(Desk.Repo, "artifacts", "realtyping");
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "summary.md");
         if (!File.Exists(path))
-            File.WriteAllText(path, "| editor | fixed | missed | damaged | desyncs | verify failures |\n|---|---|---|---|---|---|\n");
-        File.AppendAllText(path, $"| {editor} | {s.Fixed}/{s.NeedFix} | {s.Missed} | {s.Damaged.Count} | {desyncs} | {verifyFails} |\n");
+            File.WriteAllText(path, "| editor | fixed | missed | damaged | desyncs | verify failures | idle CPU | typing CPU | peak MB | focus taken | windows |\n|---|---|---|---|---|---|---|---|---|---|---|\n");
+        File.AppendAllText(path, $"| {editor} | {s.Fixed}/{s.NeedFix} | {s.Missed} | {s.Damaged.Count} | {desyncs} | {verifyFails} | {idleCpu:P1} | {typingCpu:P1} | {peakMb} | {focusTaken} | {windows} |\n");
         if (s.Damaged.Count > 0) File.AppendAllText(Path.Combine(dir, $"{editor}-damage.txt"), string.Join("\n", s.Damaged) + "\n");
     }
 

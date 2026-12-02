@@ -113,7 +113,15 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
     public bool TryWrite(ITextTarget? target)
     {
         long now = clock.NowMs;
-        _queue.RemoveAll(w => w.Generation != session.Generation);
+        // D205 (stress fuzzer, D203: about a quarter of fixes lost when the user clicks back or presses an edit key while
+        // fixes wait for a pause): a fix whose typing session ended is dropped, as before, but now counted and said why,
+        // like every other drop (D124), so real use shows how often it happens. Counts only, never text.
+        _queue.RemoveAll(w =>
+        {
+            if (w.Generation == session.Generation) return false;
+            counters.Dropped(); LastDropReason = "session-break"; WriteDropped?.Invoke(w.Layer, $"session-break after={session.LastBreak}");
+            return true;
+        });
         _queue.RemoveAll(w =>
         {
             bool expired = now - w.CreatedAtMs > options.WriteDeadlineMs;

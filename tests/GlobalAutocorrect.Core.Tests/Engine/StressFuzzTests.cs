@@ -242,7 +242,16 @@ public sealed class StressFuzzTests
             Send(_h.Ed.TypeChar(c));
         }
 
-        private void Send(Core.Session.KeyInput k) { _h.Engine.OnInput(k); _h.Engine.Tick(); }
+        /// <summary>D206: the engine's own time per key (microseconds), the field's reading aside.</summary>
+        public readonly List<double> KeyMicros = [];
+
+        private void Send(Core.Session.KeyInput k)
+        {
+            long t = System.Diagnostics.Stopwatch.GetTimestamp();
+            _h.Engine.OnInput(k);
+            _h.Engine.Tick();
+            KeyMicros.Add(System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMicroseconds);
+        }
 
         private void Wait(int ms) => _h.Wait(ms);
 
@@ -364,6 +373,7 @@ public sealed class StressFuzzTests
         var totals = new Dictionary<string, (int Need, int Fixed)>();
         var dropped = new Dictionary<string, int>();
         var counts = new Dictionary<string, long>();
+        var micros = new List<double>();
         for (int seed = 1; seed <= sessions; seed++)
         {
             var s = new Session(seed);
@@ -371,6 +381,7 @@ public sealed class StressFuzzTests
             foreach (var (k, (n, f)) in s.ByKind) { var (a, b) = totals.GetValueOrDefault(k); totals[k] = (a + n, b + f); }
             foreach (var (k, n) in s.Dropped) dropped[k] = dropped.GetValueOrDefault(k) + n;
             foreach (var (k, n) in s.Counters.Snapshot()) counts[k] = counts.GetValueOrDefault(k) + n;
+            micros.AddRange(s.KeyMicros);
             if (s.Problems.Count == 0) continue;
             failed++;
             string p = s.Problems[0];
@@ -380,9 +391,14 @@ public sealed class StressFuzzTests
         }
         string score = string.Join(", ", totals.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value.Fixed}/{k.Value.Need}"));
         string why = string.Join(", ", dropped.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value}"));
+        micros.Sort();
+        double P(double q) => micros.Count == 0 ? 0 : micros[(int)Math.Min(micros.Count - 1, q * micros.Count)];
+        string perKey = $"engine per key: p50 {P(0.5):0} us, p99 {P(0.99):0} us, max {P(1):0} us over {micros.Count} keys";
         TestContext.Current.SendDiagnosticMessage($"stress: {sessions} sessions, fixed by kind: {score}; dropped: {why}");
         // Also in a file: the score is the point of a long run (GA_STRESS_SESSIONS), pass or fail.
-        File.WriteAllText(Path.Combine(Path.GetTempPath(), "ga-stress-score.txt"), string.Join(Environment.NewLine, $"{sessions} sessions, {failed} damaged", $"fixed by kind: {score}", $"dropped: {why}", "counters: " + string.Join(", ", counts.Select(k => $"{k.Key} {k.Value}"))));
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "ga-stress-score.txt"), string.Join(Environment.NewLine, $"{sessions} sessions, {failed} damaged", $"fixed by kind: {score}", $"dropped: {why}", perKey, "counters: " + string.Join(", ", counts.Select(k => $"{k.Key} {k.Value}"))));
+        // D206: the engine's own work per key stays far below anything a typist could notice (measured: p99 about 50 us).
+        Assert.True(P(0.99) < 2000, $"the engine took {P(0.99):0} us per key at the 99th percentile (budget 2,000 us): {perKey}");
         Assert.True(failed == 0, $"{failed} of {sessions} sessions damaged the text (fixed by kind: {score}), {kinds.Count} kinds:\n" +
             string.Join("\n", kinds.OrderByDescending(k => k.Value.Count).Take(10).Select(k => $"[{k.Value.Count}x] {k.Value.Example}")));
     }

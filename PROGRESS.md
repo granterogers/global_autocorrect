@@ -255,3 +255,5 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D202 (5.6):** the tray's hidden window never visible or activated: the app starting (or updating) no longer takes the keyboard from the field being typed in. 1 test.
 - **D203 (4.5, 4.6, 11.1):** stress fuzzer with a right answer: every kind of line and list, clicks back, overtyping, Ctrl+Backspace, paste; fails on any damage; fix delivery by kind. 1 test (120 sessions; 3,000 run).
 - **D204 (4.3):** a contraction is only a real one ("oer" no longer becomes "o'er"). 3 tests.
+- **D205 (4.6):** fixes lost at a session break counted and logged ("session-break"). Fuzzer shows it.
+- **D206 (4.1, 5.6):** every real-typing run checks the app never takes focus or shows a window, and keeps CPU (15% typing, 3% at rest), memory (400 MB) and the engine's per-key time (2 ms p99) within budget.
