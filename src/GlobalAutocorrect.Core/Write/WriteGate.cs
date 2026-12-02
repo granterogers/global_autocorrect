@@ -109,6 +109,17 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
     }
     public void Clear() { _queue.Clear(); _orphans.Clear(); }
 
+    /// <summary>D212: (words before, words after, typed text before the words, generation) is a fix made here recently and taken back.</summary>
+    public Func<string, string, string, long, bool>? RepeatOfRecentFix { get; set; }
+
+    /// <summary>D212: the typed text before the word that <paramref name="at"/> is in.</summary>
+    private static string TextBeforeWord(string typed, int at)
+    {
+        int s = Math.Min(at, typed.Length);
+        while (s > 0 && (char.IsLetterOrDigit(typed[s - 1]) || typed[s - 1] is '\'' or '’')) s--;
+        return typed[..s];
+    }
+
     /// <summary>
     /// D207: an AI fix whose typing session ended before it went in (a click back into the text, Ctrl+End, Ctrl+Backspace,
     /// a paste), kept with the text around it as it was typed, so it can be found again in the field.
@@ -350,6 +361,16 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
         {
             var (wordsBefore, wordsAfter) = WriteGuard.WholeWords(typed, w.Start, w.End, w.Replacement);
             if (Mistakes?.IsKnown(wordsBefore, wordsAfter) == true) { Drop(w, "known-mistake"); return false; }
+            // D212 (user report, Claude app: one character at the caret deleted by the AI eight times in 90 seconds, each
+            // time typed back): the same fix again in the same place, soon after it was made, means the user took it
+            // back, whether or not they finished the word (D185 only looked when a word was finished). Not made again,
+            // and remembered as a mistake, as an undo is (4.8.c).
+            if (RepeatOfRecentFix?.Invoke(wordsBefore, wordsAfter, TextBeforeWord(typed, w.Start), session.Generation) == true)
+            {
+                Mistakes?.Remember(wordsBefore, wordsAfter);
+                Drop(w, "repeat-after-undo");
+                return false;
+            }
             if (WriteGuard.Problem(wordsBefore, wordsAfter) is { } why)
             {
                 Mistakes?.Remember(wordsBefore, wordsAfter);

@@ -92,6 +92,28 @@ public sealed class CorrectionEngine
     }
 
     /// <summary>
+    /// D212, user: "if I correct it more than once, that means I don't want you to recorrect it". A fix about to be made is
+    /// one made recently (within Learn.TypedBackWithinSeconds) with the same words before and after, after the same text
+    /// (Learn.TypedBackContextChars of it): the user took that fix back, or the text would be fixed already. A fix with
+    /// nothing before it never counts (D189: a cleared box and a new message).
+    /// </summary>
+    private bool RepeatOfRecentFix(string before, string after, string textBefore, long generation)
+    {
+        if (!Learning.Tunables.LearnRepeatIsUndo.On) return false;
+        string pre = TextNorm.Normalise(textBefore);
+        foreach (var rec in _undo.Recent)
+        {
+            if (_d.Clock.NowMs - rec.AtMs > (long)(Learning.Tunables.TypedBackWithinSeconds.Value * 1000)) continue;
+            if (!string.Equals(rec.WordsBefore, before, StringComparison.OrdinalIgnoreCase) || !string.Equals(rec.WordsAfter, after, StringComparison.Ordinal)) continue;
+            // The same typing session and the very same place: the same typo twice in a message is two fixes, and a box
+            // cleared and typed again is a new session (D189), not a rejection; D185 judges a fix deleted and typed back
+            // after a restart.
+            if (rec.Generation == generation && rec.WordsStart == textBefore.Length && pre.Length > 0) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// D185, user: "if I remove your correction and type the same thing again, that's my way of saying I don't want that
     /// word corrected". Deleting a fix with Ctrl+Backspace, a selection or a click restarts the typing session, so the
     /// fix's position and session (D84's match) no longer line up with the word typed back. It is in the fix's place when
@@ -179,6 +201,7 @@ public sealed class CorrectionEngine
         _gate.WriteDropped += (_, reason) => { if (reason.StartsWith("guard-", StringComparison.Ordinal) || reason == "known-mistake") LearntFromMistake?.Invoke(reason); };
         Session.Resynced += _gate.OnResynced;   // D74
         Session.Breaking += _gate.OnBreaking;   // D207
+        _gate.RepeatOfRecentFix = RepeatOfRecentFix;   // D212
         if (_ai is not null)
         {
             _ai.LateAnswer = _gate.AddOrphans;   // D207

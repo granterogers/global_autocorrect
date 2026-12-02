@@ -262,3 +262,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D209 (4.5, 6.1):** hard-content set for the real model (`--rich`); symbols the user typed are never removed; list markers after Tabs and numbered/lettered kept. `Rules.KeepSymbols`. 10 tests.
 - **D210 (4.5.c):** an edit next to a refused one is refused with it. `Rules.RefuseNextToRefused`.
 - **D211 (4.5):** words typed in capitals stay in capitals. `Rules.KeepAllCaps`. 3 tests. Hard content: stupid mistakes 100 -> 13 in 300 messages.
+- **D212 (4.8):** the same fix again in the same place soon after is taken as the user taking it back: not made again (user report, Claude app). `Learn.RepeatIsUndo`. 5 tests.

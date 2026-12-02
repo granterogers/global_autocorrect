@@ -127,6 +127,7 @@ public static class Tunables
     public static readonly Tunable RuleKeepSymbols = Define("Rules.KeepSymbols", 1, 0, 1, "D209: a symbol the user typed (emoji, &, #, @, %, brackets, quote marks, currency) is never removed by a fix");
     public static readonly Tunable RuleRefuseNextToRefused = Define("Rules.RefuseNextToRefused", 1, 0, 1, "D210: an edit within a character of a refused one is part of the same change and is refused too");
     public static readonly Tunable RuleKeepAllCaps = Define("Rules.KeepAllCaps", 1, 0, 1, "D211: a word the user typed in capitals (ASAP, TODO, FYI) stays in capitals; a typo in one may still be fixed into capitals");
+    public static readonly Tunable LearnRepeatIsUndo = Define("Learn.RepeatIsUndo", 1, 0, 1, "D212: a fix about to be made again in the same place soon after it was made was taken back by the user: not made, remembered as a mistake");
     public static readonly Tunable RuleOneChangeLineWords = Define("Rules.OneChangeLineWords", 2, 1, 3, "D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed (\"Best Wihes,\")");
     public static readonly Tunable InstantContractions = Define("Instant.Contractions", 1, 0, 1, "D172: a contraction typed without its apostrophe becomes that contraction (\"wasnt\" → \"wasn't\")");
     public static readonly Tunable InstantHeldShift = Define("Instant.HeldShift", 1, 0, 1, "D96: Shift held into the second letter is fixed (\"THe\" → \"The\")");
