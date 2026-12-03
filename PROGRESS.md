@@ -263,3 +263,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D210 (4.5.c):** an edit next to a refused one is refused with it. `Rules.RefuseNextToRefused`.
 - **D211 (4.5):** words typed in capitals stay in capitals. `Rules.KeepAllCaps`. 3 tests. Hard content: stupid mistakes 100 -> 13 in 300 messages.
 - **D212 (4.8):** the same fix again in the same place soon after is taken as the user taking it back: not made again (user report, Claude app). `Learn.RepeatIsUndo`. 5 tests.
+- **D213 (4.6):** brain: `Write.KeepAcrossBreaks` off after stress run 88 damaged chat lines (D207 suspected); brain gate proves it.

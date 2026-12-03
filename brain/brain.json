@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-02T18:00:10Z",
+  "updated": "2026-12-03T06:00:00Z",
   "apps": {
     "chatgpt": {
       "writes": 44.8,
@@ -122,7 +122,8 @@
     "Rules.MaxChangedWordRatio": 0.4,
     "Rules.MaxNonWordDistance": 0.65,
     "Rules.AcceptLikelyKeyboardSlips": 1,
-    "Rules.LenientWithNonWords": 1
+    "Rules.LenientWithNonWords": 1,
+    "Write.KeepAcrossBreaks": 0
   },
   "write": {
     "Code": "arrows",
