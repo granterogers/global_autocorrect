@@ -413,7 +413,10 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
         bool placed = w.Layer != Layer.Undo && caretDistance > 0
                       && target.CanPlaceCaret && Learning.Tunables.PlaceEnabled.On && Health?.PlaceUnsafe(target.AppName) != true;   // D155: a switch in the brain
         // D121: a program where a fix on an earlier line went wrong gets fixes on the caret's own line only (D122: unless placed).
-        if (!placed && w.Layer != Layer.Undo && tail.Contains('\n') && Health?.SameLineOnly(target.AppName) == true) { Drop(w, "same-line-only"); return false; }
+        // D213 (GitHub's app run, Firefox on a 1024-wide screen: "fro a" came out "frora"): a line wrapped in a narrow box is
+        // two lines there too. Firefox takes one more arrow press at the wrap, so the fix went in one character off.
+        if (!placed && w.Layer != Layer.Undo && Health?.SameLineOnly(target.AppName) == true
+            && (tail.Contains('\n') || (Learning.Tunables.WriteSameScreenLine.On && target.WrapsBack(caretDistance) == true))) { Drop(w, "same-line-only"); return false; }
         bool shortRetype = retype;   // D143: the fall-back when placing is refused
         if (placed) retype = false;
         else if ((target.RetypeInsteadOfArrows || learntRetype) && caretDistance > 0)

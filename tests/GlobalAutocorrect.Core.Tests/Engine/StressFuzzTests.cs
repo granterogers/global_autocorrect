@@ -56,7 +56,16 @@ public sealed class StressFuzzTests
         "https://example.com/report", "www.example.org", "sam@example.co.uk", "£12.50", "$300", "10:30", "9.30am",
         "3rd June", "2,500", "ASAP", "URGENT", "🙂", "👍", "\"great\"", "(see below)", "[draft]", "user_id", "#teamwork",
         "v2.4", "Q3", "50%", "e.g.", "etc.", "TODO:", "N/A", "&",
+        // D213: markdown, units, dates and times
+        "**important**", "`npm install`", "*really*", "5kg", "12°C", "2026-03-14", "14:00", "1h 30m", "16GB", "2.5 litres", "£1,250.00",
     ];
+
+    // D213: the torture set's kinds of line (DataGen Torture.cs): whole lines that must stay exactly as typed.
+    private static readonly string[] CapsLines = ["PLEASE READ BEFORE THE MEETING", "OFFICE CLOSED ON FRIDAY", "URGENT: SERVER DOWN", "FINAL REMINDER"];
+    private static readonly string[] TitleLines = ["Quarterly Budget Review", "Notes From The Planning Session", "Project Update And Next Steps", "Delivery Schedule For March"];
+    private static readonly string[] MarkdownLines = ["# Weekly update", "## Next steps", "> Can you send the figures by Friday?", "> Sorry for the delay on this one."];
+    private static readonly string[] TableRows = ["Item\tQty\tPrice", "Paper\t12\t£4.50", "Name\tRole\tStart date", "Mon\t4B\t09:30", "North\t1,200\t+21%"];
+    private static readonly string[] OneWords = ["ok", "Thanks", "Sure", "Done", "Noted", "Agreed", "Perfect", "Brilliant", "Tomorrow", "Absolutely"];
 
     private static readonly string[] ListPrefixes = ["- ", "* ", "• ", "1. ", "2. ", "3. ", "a) ", "b) ", "(i) ", "\t- ", "\t\t- ", "    - ", "1) "];
 
@@ -83,13 +92,16 @@ public sealed class StressFuzzTests
 
     private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
-    /// <summary>Words, spaces and the marks between them, each its own token; specials stay whole.</summary>
-    private static List<Tok> Tokens(string text, string kind)
+    /// <summary>
+    /// Words, spaces and the marks between them, each its own token; specials stay whole. D213: a word is letters of any
+    /// alphabet ("réunion" is one word, not "r", "é", "union"). <paramref name="keep"/>: the whole line stays as typed.
+    /// </summary>
+    private static List<Tok> Tokens(string text, string kind, bool keep = false)
     {
         var list = new List<Tok>();
-        foreach (Match m in Regex.Matches(text, @"(?<sp>\s+)|(?<w>[A-Za-z]+(?:'[A-Za-z]+)?)|(?<o>\S)"))
+        foreach (Match m in Regex.Matches(text, @"(?<sp>\s+)|(?<w>\p{L}+(?:'\p{L}+)?)|(?<o>\S)"))
         {
-            var t = m.Groups["sp"].Success ? new Tok(m.Value, false) : m.Groups["w"].Success ? new Tok(m.Value, true) : new Tok(m.Value, false);
+            var t = m.Groups["sp"].Success ? new Tok(m.Value, false, keep) : m.Groups["w"].Success ? new Tok(m.Value, true, keep) : new Tok(m.Value, false, keep);
             t.Kind = kind;
             list.Add(t);
         }
@@ -127,7 +139,7 @@ public sealed class StressFuzzTests
         }
 
         // The stand-in model knows every typo's right answer and changes nothing else.
-        private string Model(string context) => Regex.Replace(context, @"[A-Za-z]+(?:'[A-Za-z]+)?",
+        private string Model(string context) => Regex.Replace(context, @"\p{L}+(?:'\p{L}+)?",
             m => _typos.TryGetValue(m.Value, out var good) ? InstantCorrector.MatchCase(m.Value, good) : m.Value);
 
         // ---- planning ----------------------------------------------------------------------------------------------
@@ -136,14 +148,37 @@ public sealed class StressFuzzTests
         {
             int k = _r.Next(100);
             string kind, text;
-            if (k < 30) { kind = "prose"; text = ProseLine(); }
-            else if (k < 40) { kind = "greeting"; text = Pick(Greetings).Replace("{n}", Pick(Names)); }
-            else if (k < 50) { kind = "signoff"; text = Pick(SignOffs); }
-            else if (k < 80) { kind = "list"; text = Pick(ListPrefixes) + (_r.Next(3) == 0 ? ProseLine() : Pick(Items)); }
-            else if (k < 90) { kind = "short"; text = Pick(["Thanks!", "Will do.", "Sounds good.", "No problem.", "See you then.", "Great news!"]); }
-            else { kind = "name"; text = Pick(Names); }
-            var toks = Tokens(text, kind);
-            // The first word of the line, and after a sentence end, may be given a capital by the app.
+            bool keep = false;
+            if (k < 22) { kind = "prose"; text = ProseLine(); }
+            else if (k < 29) { kind = "greeting"; text = Pick(Greetings).Replace("{n}", Pick(Names)); }
+            else if (k < 36) { kind = "signoff"; text = Pick(SignOffs); }
+            else if (k < 58) { kind = "list"; text = Pick(ListPrefixes) + (_r.Next(3) == 0 ? ProseLine() : Pick(Items)); }
+            else if (k < 64) { kind = "short"; text = Pick(["Thanks!", "Will do.", "Sounds good.", "No problem.", "See you then.", "Great news!"]); }
+            else if (k < 68) { kind = "name"; text = Pick(Names); }
+            // D213: the torture set's kinds of line.
+            else if (k < 72) { kind = "foreign"; text = Pick(GlobalAutocorrect.DataGen.Shapes.ForeignSentences); keep = true; }
+            else if (k < 75)
+            {
+                // English and another language on one line: only the English words have typos.
+                kind = "foreign-mixed";
+                var en = Tokens(ProseLine().TrimEnd(',') + ". ", kind);
+                var other = Tokens(Pick(GlobalAutocorrect.DataGen.Shapes.ForeignSentences), kind, keep: true);
+                return Starts([.. en, .. other]);
+            }
+            else if (k < 79) { kind = "accent"; var (s, _) = Pick(GlobalAutocorrect.DataGen.Shapes.AccentSentences); text = s; }
+            else if (k < 82) { kind = "caps"; text = Pick(CapsLines); keep = true; }
+            else if (k < 85) { kind = "title"; text = Pick(TitleLines); }
+            else if (k < 88) { kind = "lower"; text = Pick(Prose); }   // all lower case, no specials
+            else if (k < 91) { kind = "markdown"; text = Pick(MarkdownLines); keep = true; }
+            else if (k < 93) { kind = "table"; text = Pick(TableRows); keep = true; }
+            else if (k < 96) { kind = "long"; text = string.Join(' ', Enumerable.Range(0, 4 + _r.Next(3)).Select(_ => ProseLine().TrimEnd(',') + ".")); }
+            else { kind = "oneword"; text = Pick(OneWords); }
+            return Starts(Tokens(text, kind, keep));
+        }
+
+        /// <summary>The first word of the line, and after a sentence end, may be given a capital by the app.</summary>
+        private static List<Tok> Starts(List<Tok> toks)
+        {
             bool start = true;
             foreach (var t in toks)
             {
@@ -169,12 +204,15 @@ public sealed class StressFuzzTests
         {
             foreach (var t in toks)
             {
-                if (t.Word && Specials.Any(s => s.Contains(t.Clean, StringComparison.Ordinal) && s != t.Clean)) continue;
+                if (t.Special || (t.Word && Specials.Any(s => s.Contains(t.Clean, StringComparison.Ordinal) && s != t.Clean))) continue;
+                if (t.Word && t.Clean.Any(c => char.IsLetter(c) && !char.IsAsciiLetter(c))) continue;   // D213: "café", "naïve" stay as typed
                 if (!t.Word || t.Clean.Length < 3 || Names.Contains(t.Clean) || _r.NextDouble() > 0.18) continue;
                 for (int tries = 0; tries < 6; tries++)
                 {
                     string typo = Typo(t.Clean);
                     if (typo == t.Clean || _cleanWords.Contains(typo) || HunspellTests.Shared.IsValid(typo)) continue;
+                    // D213: nor a contraction without its apostrophe ("his" slipped to "hes" is "he's" to anyone).
+                    if (Enumerable.Range(1, typo.Length - 1).Any(i => HunspellTests.Shared.IsValid(typo[..i] + "'" + typo[i..]))) continue;
                     if (_typos.TryGetValue(typo, out var other) && other != t.Clean) continue;
                     _typos[typo] = t.Clean;
                     t.Noisy = typo;
@@ -202,7 +240,7 @@ public sealed class StressFuzzTests
         {
             try
             {
-                int lines = 3 + _r.Next(6);
+                int lines = 1 + _r.Next(8);   // D213: one line to eight
                 var plan = new List<List<Tok>>();
                 for (int i = 0; i < lines; i++) plan.Add(Line());
                 foreach (var l in plan) foreach (var t in l) if (t.Word) _cleanWords.Add(t.Clean);
@@ -210,7 +248,7 @@ public sealed class StressFuzzTests
 
                 for (int i = 0; i < plan.Count; i++)
                 {
-                    if (i > 0) TypeToks([new Tok(_r.Next(4) == 0 ? "\n\n" : "\n", false)]);
+                    if (i > 0) TypeToks([new Tok(_r.Next(4) == 0 ? (_r.Next(5) == 0 ? "\n\n\n" : "\n\n") : "\n", false)]);   // D213: two blank lines too
                     TypeToks(plan[i]);
                     if (_r.Next(3) == 0 || AlwaysPause) Wait(1600 + _r.Next(2000));   // a real pause: the AI, look-back and line-above fixes
                     if (i >= 1 && _r.Next(4) == 0 && !NoMid) MidAction();

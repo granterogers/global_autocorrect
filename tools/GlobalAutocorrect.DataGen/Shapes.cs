@@ -23,7 +23,7 @@ public sealed record ShapeItem(
 /// words, two-letter words ("en email"). Paragraphs come only from the tuning set, never the holdout (6.1). Each seed
 /// gives a new set, so a nightly run with the date as seed types messages nobody has tuned against.
 /// </summary>
-public static class Shapes
+public static partial class Shapes
 {
     private static readonly string[] Names =
     [

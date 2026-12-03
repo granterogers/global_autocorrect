@@ -20,7 +20,9 @@ $cache = Join-Path $env:LOCALAPPDATA 'GlobalAutocorrect\cache\apps'
 New-Item -ItemType Directory -Force $cache | Out-Null
 
 function Get-GitHubAsset([string]$repo, [string]$pattern) {
-    $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers @{ 'User-Agent' = 'GlobalAutocorrect-tests' }
+    $headers = @{ 'User-Agent' = 'GlobalAutocorrect-tests' }
+    if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }   # D213: on GitHub's runners (shared addresses, anonymous limit)
+    $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -Headers $headers
     $asset = $rel.assets | Where-Object name -match $pattern | Select-Object -First 1
     if (-not $asset) { throw "No asset matching $pattern in $repo $($rel.tag_name)" }
     [pscustomobject]@{ Url = $asset.browser_download_url; File = $asset.name }

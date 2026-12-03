@@ -25,6 +25,25 @@ public sealed class SameLineOnlyTests
         Assert.Equal(0, h.Counters.Desyncs);
     }
 
+    [Theory]
+    [InlineData(0, "We booked a room fro a conference in Edinburgh. Could you confirm the price please? ")]   // no wrap: fixed
+    [InlineData(40, "We booked a room fro a conference in Edinburgh. Could you confirm the price please? ")]  // wrapped: left
+    public void R4_6_d_D213_ALineTheBoxWrappedCountsAsAnotherLine(int wrap, string typed)
+    {
+        // GitHub's app run, Firefox on a 1024-wide screen: the fix went in one character off ("frora") because Firefox
+        // takes one more arrow press at the wrap. Where the brain says "same-line", a wrapped line is another line.
+        var health = new AppHealth();
+        health.UseShipped(new Dictionary<string, AppStats>(), new Dictionary<string, string> { ["firefox"] = "same-line" });
+        var h = new Harness(model: s => s.Replace("fro a", "for a"), latencyMs: 50);
+        h.Engine.Health = health;
+        h.Ed.AppName = "firefox";
+        h.Ed.WrapWidth = wrap;
+        h.Type(typed);
+        h.Wait(3000);
+        Assert.Equal(wrap == 0 ? typed.Replace("fro a", "for a") : typed, h.Text);
+        Assert.Equal(0, h.Counters.Desyncs);
+    }
+
     [Fact]
     public void R4_6_d_D121_TheLessonFadesAndIsShared()
     {

@@ -186,6 +186,33 @@ public sealed class UiaReader
         catch (Exception e) when (IsUiaFailure(e)) { return null; }
     }
 
+    /// <summary>
+    /// D213: how many lines on screen the text from <paramref name="caretDistance"/> characters before the caret up to the
+    /// caret takes (a long line wraps in a narrow box). Null if it can't be measured.
+    /// </summary>
+    public int? ScreenLinesBack(int caretDistance)
+    {
+        try
+        {
+            var el = _uia.GetFocusedElement();
+            if (el is null) return null;
+            if (el.GetCurrentPattern(TextPatternId) is null && _hosted.FocusedIn(_uia, el.CurrentProcessId) is { } inner) el = inner;   // D87
+            IUIAutomationTextRange? caret = (el.GetCurrentPattern(TextPattern2Id) as IUIAutomationTextPattern2)?.GetCaretRange(out _);
+            if (caret is null && el.GetCurrentPattern(TextPatternId) is IUIAutomationTextPattern tp && tp.GetSelection() is { Length: 1 } sel)
+                caret = sel.GetElement(0);
+            if (caret is null) return null;
+            var r = caret.Clone();
+            if (r.MoveEndpointByUnit(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, TextUnit.TextUnit_Character, -caretDistance) != -caretDistance) return null;
+            var rects = (double[]?)r.GetBoundingRectangles();
+            if (rects is not { Length: >= 4 }) return null;
+            // One rectangle per line on screen; count distinct tops, as some fields report a line in pieces.
+            var tops = new HashSet<long>();
+            for (int i = 0; i + 3 < rects.Length; i += 4) if (rects[i + 3] > 0) tops.Add((long)Math.Round(rects[i + 1]));
+            return tops.Count == 0 ? null : tops.Count;
+        }
+        catch (Exception e) when (IsUiaFailure(e)) { return null; }
+    }
+
     // D122: a fix on an earlier line, written by selecting it through UI Automation. One at a time, on this thread.
     private IUIAutomationTextPattern? _placePattern;
     private IUIAutomationTextRange? _placeCaret, _placeFix;

@@ -79,6 +79,7 @@ public static class Tunables
     public static readonly Tunable AiRetryAfterMs = Define("Ai.RetryAfterMs", 40, 10, 500, "D65: retry a read that lagged the keys");
     public static readonly Tunable AiMaxReadRetries = Define("Ai.MaxReadRetries", 20, 2, 100, "D65/D124: retries before the AI gives up on a field");
     public static readonly Tunable AiMaxRevisits = Define("Ai.MaxRevisitsPerSession", 20, 0, 200, "D49: looks back at earlier text per session");
+    public static readonly Tunable SessionHiddenBreaks = Define("Session.HiddenBreaks", 1, 0, 1, "D213: a resync from a field that shows fewer line breaks than were typed (Firefox's rich editors join their paragraphs when read) takes only the line being typed, never the line above with it");
     public static readonly Tunable SessionUnshownAfterMs = Define("Session.UnshownAfterMs", 1200, 300, 5000, "D124: keys the field never showed are dropped from the record after this long");
     public static readonly Tunable LearnAfterMs = Define("Learn.AfterMs", 5000, 1000, 60_000, "8.5: a word is learnt once it has stood this long");
     public static readonly Tunable TypedBackWithinSeconds = Define("Learn.TypedBackWithinSeconds", 300, 10, 3600, "D185: a fix deleted and its word typed back in its place within this long is a fix the user didn't want");
@@ -104,6 +105,7 @@ public static class Tunables
     public static readonly Tunable InstantShortPickMaxLength = Define("Instant.ShortPickMaxLength", 2, 0, 5, "D140: an instant fix that shortens a word to this many letters or fewer is left to the AI");
     public static readonly Tunable LangShortLineWords = Define("Lang.ShortLineWords", 5, 0, 20, "D145: a line this short with one foreign word and no English one reads as foreign");
     public static readonly Tunable LangForeignRatio = Define("Lang.ForeignRatio", 1.5, 1, 5, "D116: foreign words needed per English word");
+    public static readonly Tunable LangSentenceCheck = Define("Lang.SentenceCheck", 1, 0, 1, "D213: the instant layer leaves a word alone when its own sentence reads as another language, not only its line (\"Ich bin heute im Büro.\" after English on one line: \"im\" became \"I'm\")");
 
     // ---- Rule switches (D175): 1 = on, 0 = off; the safety rules (numbers, links, line breaks, objects) have none ----
     public static readonly Tunable RuleWholeRejectOnProtected = Define("Rules.WholeRejectOnProtected", 0, 0, 1, "4.5.d as written: a changed number, URL or email refuses the whole correction (D173 turned it off: only that edit is refused)");
@@ -119,17 +121,23 @@ public static class Tunables
     public static readonly Tunable AiKeepTypedCapital = Define("Ai.KeepTypedCapital", 1, 0, 1, "D193: an AI spelling fix keeps the capital the user typed (\"Best Wihes,\" → \"Best Wishes,\", not \"Best wishes,\")");
     public static readonly Tunable RuleKeepLineEndMark = Define("Rules.KeepLineEndMark", 1, 0, 1, "D196: a \",\" \";\" or \":\" ending a line (a greeting, a sign-off, a list's lead-in) is never removed or replaced");
     public static readonly Tunable RuleCapitalisationOnlyCase = Define("Rules.CapitalisationOnlyCase", 1, 0, 1, "D197: a capital fix changes the case of letters and nothing else (a list's \"- \" was dropped with one)");
+    public static readonly Tunable AppsRemoteDesktopTextBoxes = Define("Apps.RemoteDesktopTextBoxes", 1, 0, 1, "D214: AnyDesk, TeamViewer and the other remote-desktop apps are corrected in their own Edit boxes (a chat box), never on the remote screen");
     public static readonly Tunable AppsProseInCodeEditors = Define("Apps.ProseInCodeEditors", 1, 0, 1, "D198: VS Code, Notepad++ and other code editors are corrected on a prose file (.md, .txt, untitled), never on code");
     public static readonly Tunable AppsScintillaReader = Define("Apps.ScintillaReader", 1, 0, 1, "D199: Notepad++ and other Scintilla editors are read with their own window messages (they give UI Automation no text)");
     public static readonly Tunable AppsIa2Reader = Define("Apps.Ia2Reader", 1, 0, 1, "D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text)");
     public static readonly Tunable PlaceTailWithoutLastBreak = Define("Place.TailWithoutLastBreak", 0, 0, 1, "D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely");
+    public static readonly Tunable WriteSameScreenLine = Define("Write.SameScreenLine", 1, 0, 1, "D213: where the brain keeps fixes on the caret's own line (\"same-line\"), a fix on a line the box wrapped counts as another line: Firefox takes one more arrow at a wrap");
     public static readonly Tunable WriteKeepAcrossBreaks = Define("Write.KeepAcrossBreaks", 1, 0, 1, "D207: an AI fix waiting when the typing session ends (a click, Ctrl+End, a paste) is kept and written at the next pause if the field still shows its text");
-    public static readonly Tunable RuleKeepSymbols = Define("Rules.KeepSymbols", 1, 0, 1, "D209: a symbol the user typed (emoji, &, #, @, %, brackets, quote marks, currency) is never removed by a fix");
+    public static readonly Tunable RuleKeepSymbols = Define("Rules.KeepSymbols", 1, 0, 1, "D209: a symbol the user typed (emoji, &, #, @, %, brackets, quote marks, currency; D213: a Tab) is never removed by a fix");
+    public static readonly Tunable RuleKeepAccents = Define("Rules.KeepAccents", 1, 0, 1, "D213: an accent the user typed is never taken away by a fix (\"café\" → \"cafe\")");
     public static readonly Tunable RuleRefuseNextToRefused = Define("Rules.RefuseNextToRefused", 1, 0, 1, "D210: an edit within a character of a refused one is part of the same change and is refused too");
     public static readonly Tunable RuleKeepAllCaps = Define("Rules.KeepAllCaps", 1, 0, 1, "D211: a word the user typed in capitals (ASAP, TODO, FYI) stays in capitals; a typo in one may still be fixed into capitals");
+    public static readonly Tunable RuleKeepTitleCase = Define("Rules.KeepTitleCase", 1, 0, 1, "D213: on a line in Title Case (a heading, a subject line) a capital the user typed is never made small (\"Minutes Of The Board Meeting\" became \"Minutes of the Board Meeting\")");
+    public static readonly Tunable RuleTitleCaseShare = Define("Rules.TitleCaseShare", 0.75, 0.5, 1, "D213: share of a line's words (three or more) that start with a capital for it to be in Title Case");
     public static readonly Tunable LearnRepeatIsUndo = Define("Learn.RepeatIsUndo", 1, 0, 1, "D212: a fix about to be made again in the same place soon after it was made was taken back by the user: not made, remembered as a mistake");
     public static readonly Tunable RuleOneChangeLineWords = Define("Rules.OneChangeLineWords", 2, 1, 3, "D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed (\"Best Wihes,\")");
     public static readonly Tunable InstantContractions = Define("Instant.Contractions", 1, 0, 1, "D172: a contraction typed without its apostrophe becomes that contraction (\"wasnt\" → \"wasn't\")");
+    public static readonly Tunable InstantKeepAccents = Define("Instant.KeepAccents", 1, 0, 1, "D213: a word with an accented letter (café, résumé) is left to the AI, never fixed by the instant layer");
     public static readonly Tunable InstantHeldShift = Define("Instant.HeldShift", 1, 0, 1, "D96: Shift held into the second letter is fixed (\"THe\" → \"The\")");
     public static readonly Tunable InstantNames = Define("Instant.Names", 1, 0, 1, "D92: a slip of a name shown near the field becomes that name");
     public static readonly Tunable TidySpaceBeforePunctuation = Define("Tidy.SpaceBeforePunctuation", 1, 0, 1, "D55: \"steps .\" → \"steps.\"");

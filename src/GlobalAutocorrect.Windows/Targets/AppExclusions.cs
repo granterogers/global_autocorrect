@@ -36,6 +36,20 @@ public sealed class AppExclusions
         GlobalAutocorrect.Core.Learning.Tunables.AppsProseInCodeEditors.On
         && ProseEditors.Contains(processName, StringComparer.OrdinalIgnoreCase) && IsProseFile(windowTitle);
 
+    /// <summary>
+    /// D214 (user: "Doesn't work in anydesk"): the remote-desktop apps stay excluded (8.4): the remote screen gives no text,
+    /// and keys sent there land on another computer. Their own local text boxes are another matter: AnyDesk's chat box is
+    /// an ordinary Edit control the user types into here. Only that: an Edit control (UIA 50004) that was read. Switch:
+    /// Apps.RemoteDesktopTextBoxes.
+    /// </summary>
+    public static IReadOnlyList<string> RemoteDesktops { get; } = ["AnyDesk", "TeamViewer", "mstsc", "msrdc", "vmconnect", "RemoteDesktopManager"];
+
+    /// <summary>D214: an excluded remote-desktop app's own Edit box (its chat box) may be corrected; nothing else in it.</summary>
+    public static bool RemoteDesktopTextBox(UiaSnapshot s) =>
+        GlobalAutocorrect.Core.Learning.Tunables.AppsRemoteDesktopTextBoxes.On
+        && RemoteDesktops.Contains(s.ProcessName, StringComparer.OrdinalIgnoreCase)
+        && s.ControlTypeId == 50004 && s.Status == ReadStatus.Ok;
+
     private static readonly HashSet<string> CellControlTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "data item", "item", "cell", "table", "data grid",

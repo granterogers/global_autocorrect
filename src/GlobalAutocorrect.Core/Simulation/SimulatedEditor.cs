@@ -66,8 +66,8 @@ public sealed class SimulatedEditor(IClock clock, string id = "sim-1") : ITextTa
     public KeyInput DeleteWordBack()
     {
         int i = Caret;
-        while (i > 0 && Text[i - 1] == ' ') i--;
-        while (i > 0 && Text[i - 1] != ' ' && Text[i - 1] != '\n') i--;
+        while (i > 0 && Text[i - 1] is ' ' or '\t') i--;
+        while (i > 0 && !char.IsWhiteSpace(Text[i - 1])) i--;   // D213: a Tab ends a word too, as in real editors
         Text = Text.Remove(i, Caret - i);
         Caret = i;
         return Key(KeyKind.Shortcut, '\0');
@@ -237,6 +237,18 @@ public sealed class SimulatedEditor(IClock clock, string id = "sim-1") : ITextTa
 
     /// <summary>D122: the field can be told where its caret goes (Chromium's UI Automation selection).</summary>
     public bool CanPlaceCaret { get; set; }
+
+    /// <summary>D213: the box wraps a line every this many characters on screen (0: it never wraps).</summary>
+    public int WrapWidth { get; set; }
+
+    /// <summary>D213: the text from <paramref name="caretDistance"/> back up to the caret takes more than one line on screen.</summary>
+    public bool? WrapsBack(int caretDistance)
+    {
+        if (WrapWidth <= 0 || caretDistance <= 0) return false;
+        int from = Math.Max(0, Caret - caretDistance), lineStart = Text.LastIndexOf('\n', Math.Max(0, from - 1)) + 1;
+        if (from == 0) lineStart = 0;
+        return Text.AsSpan(from, Caret - from).Contains('\n') || (from - lineStart) / WrapWidth != (Caret - lineStart) / WrapWidth;
+    }
 
     /// <summary>D122: the field never shows the selection asked for, so nothing is typed.</summary>
     public bool PlaceRefuses { get; set; }

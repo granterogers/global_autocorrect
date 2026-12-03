@@ -110,4 +110,31 @@ public class TargetGateTests
         var gate = TargetGate.Create(new AppExclusions(AppExclusions.Defaults), isElevated: _ => false, foregroundIsFullScreen: () => false, foregroundTitle: () => title);
         Assert.Equal(corrected ? null : TargetStatus.Excluded, gate(Snap(process)));
     }
+    private static UiaSnapshot Control(string process, int controlTypeId, ReadStatus status = ReadStatus.Ok) =>
+        new(status, "", "", "TextPattern2", 1234, process, "", "", null, ControlTypeId: controlTypeId);
+
+    [Theory]
+    [InlineData("AnyDesk", 50004, true)]        // its chat box
+    [InlineData("AnyDesk", 50033, false)]       // a pane: the remote screen
+    [InlineData("AnyDesk", 50030, false)]       // a document
+    [InlineData("TeamViewer", 50004, true)]
+    [InlineData("mstsc", 50033, false)]
+    [InlineData("KeePass", 50004, false)]       // only remote-desktop apps: a password manager's boxes stay excluded
+    public void R8_4_D214_ARemoteDesktopAppIsCorrectedOnlyInItsOwnTextBox(string process, int controlTypeId, bool corrected)
+    {
+        var gate = TargetGate.Create(new AppExclusions(AppExclusions.Defaults), isElevated: _ => false, foregroundIsFullScreen: () => false, foregroundTitle: () => "AnyDesk");
+        Assert.Equal(corrected ? null : TargetStatus.Excluded, gate(Control(process, controlTypeId)));
+    }
+
+    [Fact]
+    public void R8_4_D214_TheBrainCanSwitchItOff()
+    {
+        var gate = TargetGate.Create(new AppExclusions(AppExclusions.Defaults), isElevated: _ => false, foregroundIsFullScreen: () => false, foregroundTitle: () => "AnyDesk");
+        try
+        {
+            GlobalAutocorrect.Core.Learning.Tunables.Apply(new Dictionary<string, double> { ["Apps.RemoteDesktopTextBoxes"] = 0 });
+            Assert.Equal(TargetStatus.Excluded, gate(Control("AnyDesk", 50004)));
+        }
+        finally { GlobalAutocorrect.Core.Learning.Tunables.Apply(null); }
+    }
 }

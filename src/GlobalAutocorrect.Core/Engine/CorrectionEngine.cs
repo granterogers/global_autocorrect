@@ -236,7 +236,7 @@ public sealed class CorrectionEngine
         if (effect.Word is { } typedBack && _undo.Recent.Count > 0) NoticeTypedBack(typedBack);   // D84: before it could be "fixed" again
         string? fix = null;
         // D116: a paragraph that reads as another language (Spanish...) is left as typed: no instant fixes, no tidying.
-        bool foreign = (effect.Word is not null || (k.Kind == KeyKind.Char && char.IsWhiteSpace(k.Char))) && Text.LanguageGuess.IsForeign(CurrentParagraph());
+        bool foreign = (effect.Word is not null || (k.Kind == KeyKind.Char && char.IsWhiteSpace(k.Char))) && ForeignAt(effect.Word);
         if (effect.Word is { } fw && _o.InstantEnabled && !foreign)
         {
             fix = InstantFixFor(fw);
@@ -286,6 +286,13 @@ public sealed class CorrectionEngine
         }
         return false;
     }
+
+    /// <summary>
+    /// D116: the paragraph being typed reads as another language. D213: or the sentence holding <paramref name="word"/> does,
+    /// as the AI layer judges it: on a line of English and then German, "im" was made "I'm".
+    /// </summary>
+    private bool ForeignAt(FinishedWord? word) => Text.LanguageGuess.IsForeign(CurrentParagraph())
+        || (word is { } w && Learning.Tunables.LangSentenceCheck.On && Text.LanguageGuess.IsForeign(Text.LanguageGuess.SentenceAt(Session.Typed, w.Start)));
 
     private string CurrentParagraph()
     {
@@ -401,7 +408,7 @@ public sealed class CorrectionEngine
         if (Paused || Target is null || !_o.InstantEnabled) return false;
         if (_aheadSeq == Session.LastKeySeq && _aheadGeneration == Session.Generation) return _aheadFix;
         _aheadSeq = Session.LastKeySeq; _aheadGeneration = Session.Generation;
-        _aheadFix = Session.WordAtEnd() is { } fw && !Text.LanguageGuess.IsForeign(CurrentParagraph())
+        _aheadFix = Session.WordAtEnd() is { } fw && !ForeignAt(fw)
                     && _instant.TryCorrect(fw.Word, fw.IsSentenceStart, fw.PreviousWord, Target.NamesNearby) is not null;
         return _aheadFix;
     }
@@ -413,7 +420,7 @@ public sealed class CorrectionEngine
     public bool FinishWordForEnter()
     {
         if (Paused || Target is null || !_o.InstantEnabled || Session.WordAtEnd() is not { } fw) return false;
-        if (Text.LanguageGuess.IsForeign(CurrentParagraph()) || InstantFixFor(fw) is not { } fix) return false;
+        if (ForeignAt(fw) || InstantFixFor(fw) is not { } fix) return false;
         _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, fw.Start, fw.End, fw.Word, fix, _d.Clock.NowMs, _d.Keys.LatestKeySeq) { WholeWord = true });
         _gate.TryWrite(Target);
         return true;

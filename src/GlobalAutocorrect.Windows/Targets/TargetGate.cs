@@ -19,7 +19,7 @@ public static class TargetGate
 
         return s =>
         {
-            if ((exclusions.IsExcludedProcess(s.ProcessName) && !AppExclusions.ProseException(s.ProcessName, foregroundTitle()))   // D198
+            if ((exclusions.IsExcludedProcess(s.ProcessName) && !AppExclusions.ProseException(s.ProcessName, foregroundTitle()) && !AppExclusions.RemoteDesktopTextBox(s))   // D198, D214
                 || AppExclusions.IsExcelCell(s)
                 || foregroundIsFullScreen()) return TargetStatus.Excluded;
             if (isElevated(s.ProcessId)) return TargetStatus.Elevated;

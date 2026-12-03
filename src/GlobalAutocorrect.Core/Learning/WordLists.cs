@@ -142,6 +142,52 @@ public static class WordLists
         "don't", "can't", "we're", "you're", "that's", "there's", "i'll", "we'll", "thank", "best", "kind",
     ]);
 
+    public static readonly WordList Spanish = Define("Lang.Spanish", "D116, D213: common Spanish words that are not English ones (a sentence full of them gets no fixes)", [
+        "el", "la", "los", "las", "que", "de", "y", "en", "un", "una", "es", "por", "para", "con", "lo", "como",
+        "más", "mas", "pero", "sus", "ya", "este", "esta", "esto", "porque", "entre", "cuando", "muy", "sin", "sobre",
+        "también", "hasta", "hay", "donde", "quien", "desde", "todo", "nos", "durante", "todos", "uno", "les", "ni",
+        "otros", "ese", "eso", "ellos", "qué", "unos", "yo", "otro", "otra", "él", "tanto", "esa", "estos", "mucho",
+        "nada", "muchos", "cual", "poco", "ella", "estar", "estas", "algo", "nosotros", "mi", "mis", "tú", "te", "ti",
+        "tu", "tus", "usted", "ustedes", "gracias", "hola", "buenos", "buenas", "días", "dias", "saludos", "señor",
+        "por favor", "favor", "está", "estoy", "estamos", "son", "soy", "fue", "ser", "tengo", "tiene", "tenemos",
+        "puede", "puedo", "hacer", "del", "al", "le", "se", "su", "muchas", "bien", "aquí", "aqui", "ahora", "mañana",
+        "manana", "hoy", "ayer", "necesito", "quiero", "vamos", "llamar", "correo", "tambien", "pues", "cómo",
+        "estás", "vemos", "siento", "enviarme", "informe", "listo", "oficina", "reunión", "reunion", "ir",
+    ]);
+
+    public static readonly WordList French = Define("Lang.French", "D116, D213: common French words that are not English ones (a sentence full of them gets no fixes)", [
+        "le", "les", "des", "et", "est", "une", "du", "dans", "qui", "pour", "pas", "sur", "avec", "ce", "il", "elle",
+        "nous", "vous", "ils", "mais", "ou", "où", "donc", "très", "tres", "aussi", "bonjour", "merci", "je", "suis",
+        "sont", "être", "avoir", "fait", "cette", "ces", "leur", "votre", "notre", "chez", "aujourd'hui", "à", "au",
+        "aux", "mes", "tes", "son", "sa", "ses", "ne", "avons", "avez", "peux",
+        "peut", "pouvez", "demain", "beaucoup", "désolé", "desole", "réunion", "bien", "oui", "non", "rien",
+        "tous", "toutes", "quand", "comment", "pourquoi", "envoyer", "prêt",
+    ]);
+
+    public static readonly WordList Portuguese = Define("Lang.Portuguese", "D116, D213: common Portuguese words that are not English ones (a sentence full of them gets no fixes)", [
+        "o", "os", "da", "do", "das", "dos", "em", "um", "uma", "não", "nao", "com", "para", "por", "mais", "como",
+        "mas", "foi", "ao", "ele", "ela", "tem", "seu", "sua", "ou", "ser", "quando", "muito", "obrigado", "obrigada",
+        "olá", "ola", "você", "voce", "está", "estou", "também", "nós", "isso", "este", "esta",
+    ]);
+
+    public static readonly WordList Italian = Define("Lang.Italian", "D116, D213: common Italian words that are not English ones (a sentence full of them gets no fixes)", [
+        "il", "di", "che", "è", "e", "la", "per", "un", "una", "non", "sono", "con", "mi", "ma", "come", "anche",
+        "questo", "questa", "della", "delle", "degli", "nel", "nella", "grazie", "ciao", "buongiorno", "sei", "molto",
+        "perché", "perche", "cosa", "io", "lei", "lui", "noi", "voi", "loro", "ci", "vediamo", "domani", "oggi",
+        "tutti", "tutto", "alla", "alle", "dei", "posso", "puoi", "può", "venire", "siamo", "abbiamo", "buona",
+        "buono", "bene", "prego", "ufficio", "riunione", "sempre", "ancora", "dopo", "qui", "quando", "gli", "più",
+        "già", "mille", "mandare", "favore", "sto",
+    ]);
+
+    public static readonly WordList German = Define("Lang.German", "D116, D213: common German words that are not English ones (a sentence full of them gets no fixes)", [
+        "der", "die", "das", "und", "ist", "nicht", "ich", "sie", "es", "ein", "eine", "zu", "den", "mit", "auf",
+        "für", "fur", "von", "sich", "dem", "auch", "wir", "ihr", "aber", "oder", "wie", "noch", "nach", "bei",
+        "danke", "bitte", "hallo", "guten", "morgen", "heute", "sehr", "gut", "habe", "haben", "wird", "werden", "du",
+        "mir", "dir", "mich", "dich", "uns", "kannst", "kann", "können", "schon", "jetzt", "hier", "dass", "doch",
+        "nur", "vielen", "geht", "gibt", "kein", "keine", "einen", "einem", "einer", "zum", "zur", "über",
+        "wenn", "weil", "wer", "warum", "tschüss", "schicken", "datei", "büro", "uhr",
+    ]);
+
     /// <summary>Every list, by name.</summary>
     public static IReadOnlyCollection<WordList> All => ByName.Values;
 

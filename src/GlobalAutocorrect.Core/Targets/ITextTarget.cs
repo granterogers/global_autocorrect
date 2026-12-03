@@ -51,6 +51,12 @@ public interface ITextTarget
     /// </summary>
     bool ApplyEditPlaced(string original, string tail, string replacement, long expectedKeySeq) => false;
 
+    /// <summary>
+    /// D213: the text from <paramref name="caretDistance"/> characters back up to the caret takes more than one line on
+    /// screen (a long line wrapped in a narrow box). Null if the field can't say.
+    /// </summary>
+    bool? WrapsBack(int caretDistance) => null;
+
     /// <summary>D122: the last placed edit typed nothing, because the field didn't show the fix where it was expected.</summary>
     bool LastEditRefused => false;
 

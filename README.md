@@ -123,7 +123,7 @@ Didn't want that change? **Ctrl+Alt+Z** puts it back from anywhere in the field 
 <td valign="top">
 
 ### 🛡️ Knows where to stay out
-It never touches password boxes, programs running as administrator, terminals, code (code editors are corrected on prose files only), password managers, remote desktops, games or Excel cells. The list is yours to edit.
+It never touches password boxes, programs running as administrator, terminals, code (code editors are corrected on prose files only), password managers, remote desktops (their own chat boxes are corrected, the remote screen never), games or Excel cells. The list is yours to edit.
 
 </td>
 </tr>
@@ -215,8 +215,13 @@ flowchart TD
 This isn't a weekend script that types into your apps and hopes for the best.
 
 - **Every release passes three gates** before it's published: end-to-end tests that type into real editors (Notepad, Word-style rich text, Edge, ProseMirror, Lexical, CKEditor, Slate), a stress set of heavily mangled multi-sentence messages, and a real-use run on real messages through the real model that fails on a single "stupid" mistake: a changed name, a wrong capital, a repeated word or an added question mark.
-- **Around 600 automated tests**, including layout checks of every window at five display scales, light and dark.
-- **Every judgement call is written down**: more than 170 recorded decisions in `DECISIONS.md`, each with the evidence behind it.
+- **Every night, on GitHub's computers, not yours:**
+  - new test messages are made, with a new seed each day, and corrected by the real model: everyday emails, chat and lists; messages full of links, prices, codes, emoji and list markers; and a "torture" set of 1 to 4 lines, paragraphs, numbered, lettered and nested lists, Tab indents, capitals, lower case and Title Case, French, Spanish, German and Italian sentences, accented words, markdown, tables, very long paragraphs, one-word replies, units, dates and times. Every stupid mistake is listed;
+  - a stress tester types 20,000 planned sessions into the real correction engine, with clicks back, words typed over, Ctrl+Backspace and pastes. It knows the right answer for every word and fails on any damage;
+  - real editors are typed into: the web editors, Notepad, WPF and WinForms boxes, and Firefox, VS Code, Notepad++, Obsidian, LibreOffice and OBS, installed fresh from their publishers' signed installers. Words are also inserted, typed over and deleted mid-typing in 13 editors;
+  - every typing run also checks the app stays silent: it never takes the focus or shows a window, and it stays within its CPU and memory budgets.
+- **Over 1,200 automated tests** run in under 30 seconds, including layout checks of every window at five display scales, light and dark.
+- **Every judgement call is written down**: more than 210 recorded decisions in `DECISIONS.md`, each with the evidence behind it.
 - **Accuracy is scored on a held-out set** that was never used for tuning, and the numbers below are what it scored, misses included.
 
 ## Install
@@ -271,7 +276,7 @@ Undoing a correction also adds that word to your personal dictionary, so it won'
 
 ## What it doesn't do
 
-- It never touches password fields, windows running as administrator, or the apps on its excluded list: terminals, code editors (except on .md, .txt and untitled files), password managers, remote desktop, games and Excel cells. You can edit that list.
+- It never touches password fields, windows running as administrator, or the apps on its excluded list: terminals, code editors (except on .md, .txt and untitled files), password managers, remote desktop (except its own chat box, as in AnyDesk), games and Excel cells. You can edit that list.
 - It corrects the whole paragraph you're typing in, including text you pasted or dictated into it. Paragraphs you aren't typing in are left alone. Turn off "Fix the whole paragraph" on the Clean-up page, or set "How bold" to **Cautious**, to correct only what you type yourself.
 - It keeps no history or list of corrections. Only counts are kept.
 - English (UK) only, on a UK keyboard layout.
@@ -306,7 +311,7 @@ It prefers leaving a mistake to changing something you meant. That's why wrong c
 
 ## Apps tested
 
-Every app below is typed into for real by an automated test: emails with a greeting, paragraphs and a sign-off, chat lines, lists and one-line replies, full of typos, typed like a person (with pauses and slips), while a stand-in AI answers. The test counts every fix that lands and fails on any damage. Apps that need no sign-in run in Windows Sandbox, a throwaway copy of Windows (`scripts/sandbox-e2e.ps1 -Apps … -Shapes`, installers checked against their publishers' signatures by `scripts/fetch-test-apps.ps1`); the web editors also run on every release in GitHub's tests.
+Every app below is typed into for real by an automated test: emails with a greeting, paragraphs and a sign-off, chat lines, lists and one-line replies, full of typos, typed like a person (with pauses and slips), while a stand-in AI answers. The test counts every fix that lands and fails on any damage. Apps that need no sign-in are installed every night on a fresh GitHub computer that is thrown away afterwards, from installers checked against their publishers' signatures (`scripts/fetch-test-apps.ps1`); `scripts/sandbox-e2e.ps1 -Apps … -Shapes` runs the same test in Windows Sandbox on a PC. The web editors also run on every release. Word is the one app tested on a real PC, as it needs an Office licence.
 
 | App | What draws the text | Result |
 |---|---|---|

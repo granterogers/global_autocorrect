@@ -288,7 +288,10 @@ public sealed class RealTypingTests
         var score = Score(script, text);
         string verifyFails = VerifyFailures(app);
         double typingCpu = watch.CpuShare();
-        double idleCpu = Support.AppWatch.IdleCpuShare(app.ProcessId, 3000);   // at rest, once the typing is done
+        // At rest, once the typing is done. D213: 2 s after the editor closed first: closing it moves the focus, and the app
+        // reading the window that now has it is not rest (GitHub's runners: 5.2% straight after LibreOffice closed).
+        Thread.Sleep(2000);
+        double idleCpu = Support.AppWatch.IdleCpuShare(app.ProcessId, 3000);
         watch.Dispose();
         string windows;
         lock (watch.Windows) windows = string.Join(", ", watch.Windows);
@@ -299,9 +302,11 @@ public sealed class RealTypingTests
         // D201: where the brain keeps fixes on the caret's own line (Firefox's rich editors, Obsidian), a fix for the line
         // above is refused on purpose: a miss, never damage. D199: where the app can't read the field (Firefox's ProseMirror
         // and Lexical, LibreOffice), it must leave it alone: only damage counts.
+        // D213: the generated messages (GA_RT_SHAPES) are mostly short lines, so in those editors most fixes are for a line
+        // above by the time the pause comes (GitHub's Firefox run: 7 of 12): three quarters may be missed, damage never.
         bool leftAlone = editor is "firefox-prosemirror" or "firefox-lexical" or "libreoffice";
         bool sameLine = editor is "firefox" or "firefox-contenteditable" or "obsidian";
-        int allowedMisses = Adversary || leftAlone || (ShapesSet && editor is "chat") ? score.NeedFix : sameLine ? score.NeedFix / 2 : editor is "chat" ? score.NeedFix / 2 : score.NeedFix / 20;   // D195: the generated chat messages are a line or two, sent on Enter before a fix can arrive (D117): only damage counts   // D158: a misbehaving model counts only damage, in the chat box too (its check came first)   // D141: with a misbehaving model only damage counts: refusing its answers is the point   // D125: CKEditor (Teams) is placed now, no longer retyped
+        int allowedMisses = Adversary || leftAlone || (ShapesSet && editor is "chat") ? score.NeedFix : sameLine ? (ShapesSet ? score.NeedFix * 3 / 4 : score.NeedFix / 2) : editor is "chat" ? score.NeedFix / 2 : score.NeedFix / 20;   // D195: the generated chat messages are a line or two, sent on Enter before a fix can arrive (D117): only damage counts   // D158: a misbehaving model counts only damage, in the chat box too (its check came first)   // D141: with a misbehaving model only damage counts: refusing its answers is the point   // D125: CKEditor (Teams) is placed now, no longer retyped
         Assert.True(watch.FocusTaken == 0 && windows.Length == 0, $"{editor}: the app took the focus ({watch.FocusTaken} samples) or showed a window [{windows}] (D206)");
         // D206: budgets, from the first measured run (sandbox: typing 3-4% of a core, at rest about 1%, 200 MB), with room
         // for slower machines: a change that makes the app heavier fails here.

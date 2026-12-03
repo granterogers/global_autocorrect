@@ -194,6 +194,7 @@ public sealed class TypingSession
         bool sent = f.Length == 0 && _typed.Length > 0 && _typed[^1] == '\n';
         if (_typed.Length > 0 && !sent && !EndsWithLastKey(f, _typed[^1])) return false;
         string para = f[(f.LastIndexOf('\n') + 1)..];
+        if (HidesBreaks(f) is { } line) { if (!para.EndsWith(line, StringComparison.Ordinal)) return false; para = line; }
         if (para.Length > MaxLength) para = para[^MaxLength..];
         LastCharBeforeRestart = _typed.Length > 0 ? _typed[^1] : null;
         string old = _typed.ToString();
@@ -209,6 +210,30 @@ public sealed class TypingSession
         Restarted?.Invoke(SessionBreakReason.Resync);
         Resynced?.Invoke(old, oldGeneration);
         return true;
+    }
+
+    /// <summary>
+    /// D213 (GitHub's app run, Firefox's rich editors): the field read back "ok thanks" + Enter + "sounds good" as
+    /// "ok thankssounds good", its paragraphs joined. Resyncing took that as one line, and a capital fix for "ok" went in
+    /// by arrow keys one step short ("oO"). When the part of the field the record covers shows fewer line breaks than
+    /// were typed (runs of breaks, so an editor that reads a blank line as one break doesn't count), the record's own
+    /// last line is returned: the only part whose place on the line is known. Null when the breaks all show.
+    /// </summary>
+    private string? HidesBreaks(string field)
+    {
+        if (!Learning.Tunables.SessionHiddenBreaks.On || _typed.Length == 0) return null;
+        string typed = _typed.ToString();
+        int typedBreaks = BreakRuns(typed);
+        if (typedBreaks == 0) return null;
+        string covered = field[^Math.Min(field.Length, typed.Length)..];
+        return BreakRuns(covered) < typedBreaks ? typed[(typed.LastIndexOf('\n') + 1)..] : null;
+    }
+
+    private static int BreakRuns(string s)
+    {
+        int runs = 0;
+        for (int i = 0; i < s.Length; i++) if (s[i] == '\n' && (i == 0 || s[i - 1] != '\n')) runs++;
+        return runs;
     }
 
     /// <summary>The field's text ends with the last key typed (a space may read as a non-breaking space, D42).</summary>

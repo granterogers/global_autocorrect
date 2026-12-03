@@ -55,6 +55,7 @@ Switches are 1 (on) or 0 (off).
 | `Ai.RetryAfterMs` | 40 | 10–500 | D65: retry a read that lagged the keys |
 | `Ai.MaxReadRetries` | 20 | 2–100 | D65/D124: retries before the AI gives up on a field |
 | `Ai.MaxRevisitsPerSession` | 20 | 0–200 | D49: looks back at earlier text per session |
+| `Session.HiddenBreaks` | 1 | 0–1 | D213: a resync from a field that shows fewer line breaks than were typed (Firefox's rich editors join their paragraphs when read) takes only the line being typed, never the line above with it |
 | `Session.UnshownAfterMs` | 1200 | 300–5000 | D124: keys the field never showed are dropped from the record after this long |
 | `Learn.AfterMs` | 5000 | 1000–60,000 | 8.5: a word is learnt once it has stood this long |
 | `Learn.TypedBackWithinSeconds` | 300 | 10–3600 | D185: a fix deleted and its word typed back in its place within this long is a fix the user didn't want |
@@ -86,6 +87,7 @@ Switches are 1 (on) or 0 (off).
 | `Instant.ShortPickMaxLength` | 2 | 0–5 | D140: an instant fix that shortens a word to this many letters or fewer is left to the AI |
 | `Lang.ShortLineWords` | 5 | 0–20 | D145: a line this short with one foreign word and no English one reads as foreign |
 | `Lang.ForeignRatio` | 1.5 | 1–5 | D116: foreign words needed per English word |
+| `Lang.SentenceCheck` | 1 | 0–1 | D213: the instant layer leaves a word alone when its own sentence reads as another language, not only its line ("Ich bin heute im Büro." after English on one line: "im" became "I'm") |
 
 ## Rule switches (D175): 1 = on, 0 = off; the safety rules (numbers, links, line breaks, objects) have none
 
@@ -104,17 +106,23 @@ Switches are 1 (on) or 0 (off).
 | `Ai.KeepTypedCapital` | 1 | 0–1 | D193: an AI spelling fix keeps the capital the user typed ("Best Wihes," → "Best Wishes,", not "Best wishes,") |
 | `Rules.KeepLineEndMark` | 1 | 0–1 | D196: a "," ";" or ":" ending a line (a greeting, a sign-off, a list's lead-in) is never removed or replaced |
 | `Rules.CapitalisationOnlyCase` | 1 | 0–1 | D197: a capital fix changes the case of letters and nothing else (a list's "- " was dropped with one) |
+| `Apps.RemoteDesktopTextBoxes` | 1 | 0–1 | D214: AnyDesk, TeamViewer and the other remote-desktop apps are corrected in their own Edit boxes (a chat box), never on the remote screen |
 | `Apps.ProseInCodeEditors` | 1 | 0–1 | D198: VS Code, Notepad++ and other code editors are corrected on a prose file (.md, .txt, untitled), never on code |
 | `Apps.ScintillaReader` | 1 | 0–1 | D199: Notepad++ and other Scintilla editors are read with their own window messages (they give UI Automation no text) |
 | `Apps.Ia2Reader` | 1 | 0–1 | D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text) |
 | `Place.TailWithoutLastBreak` | 0 | 0–1 | D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely |
+| `Write.SameScreenLine` | 1 | 0–1 | D213: where the brain keeps fixes on the caret's own line ("same-line"), a fix on a line the box wrapped counts as another line: Firefox takes one more arrow at a wrap |
 | `Write.KeepAcrossBreaks` | 1 | 0–1 | D207: an AI fix waiting when the typing session ends (a click, Ctrl+End, a paste) is kept and written at the next pause if the field still shows its text |
-| `Rules.KeepSymbols` | 1 | 0–1 | D209: a symbol the user typed (emoji, &, #, @, %, brackets, quote marks, currency) is never removed by a fix |
+| `Rules.KeepSymbols` | 1 | 0–1 | D209: a symbol the user typed (emoji, &, #, @, %, brackets, quote marks, currency; D213: a Tab) is never removed by a fix |
+| `Rules.KeepAccents` | 1 | 0–1 | D213: an accent the user typed is never taken away by a fix ("café" → "cafe") |
 | `Rules.RefuseNextToRefused` | 1 | 0–1 | D210: an edit within a character of a refused one is part of the same change and is refused too |
 | `Rules.KeepAllCaps` | 1 | 0–1 | D211: a word the user typed in capitals (ASAP, TODO, FYI) stays in capitals; a typo in one may still be fixed into capitals |
+| `Rules.KeepTitleCase` | 1 | 0–1 | D213: on a line in Title Case (a heading, a subject line) a capital the user typed is never made small ("Minutes Of The Board Meeting" became "Minutes of the Board Meeting") |
+| `Rules.TitleCaseShare` | 0.75 | 0.5–1 | D213: share of a line's words (three or more) that start with a capital for it to be in Title Case |
 | `Learn.RepeatIsUndo` | 1 | 0–1 | D212: a fix about to be made again in the same place soon after it was made was taken back by the user: not made, remembered as a mistake |
 | `Rules.OneChangeLineWords` | 2 | 1–3 | D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed ("Best Wihes,") |
 | `Instant.Contractions` | 1 | 0–1 | D172: a contraction typed without its apostrophe becomes that contraction ("wasnt" → "wasn't") |
+| `Instant.KeepAccents` | 1 | 0–1 | D213: a word with an accented letter (café, résumé) is left to the AI, never fixed by the instant layer |
 | `Instant.HeldShift` | 1 | 0–1 | D96: Shift held into the second letter is fixed ("THe" → "The") |
 | `Instant.Names` | 1 | 0–1 | D92: a slip of a name shown near the field becomes that name |
 | `Tidy.SpaceBeforePunctuation` | 1 | 0–1 | D55: "steps ." → "steps." |
@@ -176,6 +184,11 @@ Under `"words"`, by list name: `{ "add": [...], "remove": [...] }`. Added entrie
 | `Sentence.Abbreviations` | words | 26 | 4.4.a: words whose full stop doesn't end a sentence (for the AI's context) |
 | `Tidy.Abbreviations` | words | 34 | D55: words after which the next word doesn't get a sentence capital |
 | `Lang.English` | words | 88 | D116: common English words that make a sentence English (other languages get no fixes) |
+| `Lang.Spanish` | words | 130 | D116, D213: common Spanish words that are not English ones (a sentence full of them gets no fixes) |
+| `Lang.French` | words | 71 | D116, D213: common French words that are not English ones (a sentence full of them gets no fixes) |
+| `Lang.Portuguese` | words | 41 | D116, D213: common Portuguese words that are not English ones (a sentence full of them gets no fixes) |
+| `Lang.Italian` | words | 70 | D116, D213: common Italian words that are not English ones (a sentence full of them gets no fixes) |
+| `Lang.German` | words | 76 | D116, D213: common German words that are not English ones (a sentence full of them gets no fixes) |
 
 ## Other sections
 

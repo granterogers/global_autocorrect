@@ -184,6 +184,9 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
     public Func<bool>? ModifiersDown { get; init; }
 
     /// <summary>D122: Chromium (Edge, Chrome, Electron apps, WebView2) applies a UI Automation selection to the page.</summary>
+    /// <summary>D213: measured through UI Automation (GitHub's narrow screen: Firefox took one more arrow at the wrap).</summary>
+    public bool? WrapsBack(int caretDistance) => caretDistance <= 0 ? false : worker.Invoke(r => r.ScreenLinesBack(caretDistance), (int?)null) is { } n ? n > 1 : null;
+
     public bool CanPlaceCaret => LastSnapshot?.FrameworkId == "Chrome";
 
     public bool LastEditRefused { get; private set; }

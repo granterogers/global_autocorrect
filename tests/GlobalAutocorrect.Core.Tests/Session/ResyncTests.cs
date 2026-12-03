@@ -3,6 +3,7 @@ using Xunit;
 
 namespace GlobalAutocorrect.Core.Tests.Session;
 
+[Collection("Tunables")]
 public class ResyncTests
 {
     private static TypingSession Typed(string s)
@@ -43,5 +44,39 @@ public class ResyncTests
     {
         var s = Typed("I could ");
         Assert.True(s.Resync(field));
+    }
+
+    [Fact]
+    public void R4_6_c_D213_AFieldThatJoinsTypedLinesIsTrustedOnlyForTheLineBeingTyped()
+    {
+        // GitHub's app run: Firefox read "ok thanks" + Enter + "sounds good" back as one line, and a capital fix for "ok"
+        // went in one arrow step short ("oO").
+        var s = Typed("ok thanks\nsounds good");
+        Assert.True(s.Resync("ok thankssounds good"));
+        Assert.Equal("sounds good", s.Typed);
+        Assert.False(Typed("ok thanks\nsoudns good").Resync("ok thankssounds good"));   // the line itself differs: not adopted
+    }
+
+    [Theory]
+    [InlineData("Hi Ola,\n\nteh end", "Hi Ola,\nthe end", "the end")]   // a blank line read as one break: not hidden
+    [InlineData("I could ", "Notepad made it I Could ", "Notepad made it I Could ")]
+    public void R4_6_c_D213_BreaksThatShowAreReadAsBefore(string typed, string field, string expected)
+    {
+        var s = Typed(typed);
+        Assert.True(s.Resync(field));
+        Assert.Equal(expected, s.Typed);
+    }
+
+    [Fact]
+    public void R4_6_c_D213_TheBrainCanSwitchItOff()
+    {
+        try
+        {
+            Core.Learning.Tunables.Apply(new Dictionary<string, double> { ["Session.HiddenBreaks"] = 0 });
+            var s = Typed("ok thanks\nsounds good");
+            Assert.True(s.Resync("ok thankssounds good"));
+            Assert.Equal("ok thankssounds good", s.Typed);
+        }
+        finally { Core.Learning.Tunables.Apply(null); }
     }
 }

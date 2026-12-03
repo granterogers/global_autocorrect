@@ -31,6 +31,9 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         if (isPersonalWord(word)) return null;
         // D175: the brain's own fixes and the words it leaves to the AI, for words the dictionary doesn't know.
         if (Learning.WordLists.InstantLeave.Contains(word)) return null;
+        // D213 (the torture set: "résumé" became "resume", "café" "cafe"): a letter with an accent is typed on purpose
+        // (AltGr, a long press, a paste). The word is left to the AI, which sees the sentence and keeps accents (EditRules).
+        if (Learning.Tunables.InstantKeepAccents.On && word.Any(c => char.IsLetter(c) && c > 'z')) return null;
         if (Learning.WordLists.InstantFixes.TryGet(word, out var listed)) return MatchCase(word, listed);
         // D96: "THe", "WHen", "LOndon": Shift held into the second letter. Not a word as typed, a word with one capital.
         // ("IT" is a word, so it was returned above: the AI decides it from the context.)

@@ -103,7 +103,8 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
                 {
                     if (!verdicts[i].Accepted) continue;
                     var e = verdicts[i].Edit;
-                    if (verdicts.Any(v => !v.Accepted && v.Edit.Start <= e.End + 1 && e.Start <= v.Edit.End + 1))
+                    // D213: a refused change of case alone ("Of" → "of" on a Title Case line) leaves nothing half-done next to it.
+                    if (verdicts.Any(v => !v.Accepted && v.Reason != RejectReason.StyleCapitalisation && v.Edit.Start <= e.End + 1 && e.Start <= v.Edit.End + 1))
                     {
                         verdicts[i] = new EditVerdict(e, false, RejectReason.NextToRefused);
                         changedAny = true;
@@ -183,6 +184,16 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
     private static readonly System.Text.RegularExpressions.Regex ListMarker = new(
         @"\G[ \t]*(?<mark>[-*•]|\d{1,3}[.)]|[a-zA-Z][.)]|\((?:[ivxlc]+|\d{1,3}|[a-z])\))[ \t]", System.Text.RegularExpressions.RegexOptions.Compiled);
 
+    /// <summary>
+    /// D213: the edit leaves fewer accented letters than the user typed ("café" → "cafe", "jalapeño" → "jalapeno"; the real
+    /// model also took the letter itself: "naïve" → "nave", a word Hunspell knows).
+    /// </summary>
+    private static bool DropsAccent(TextEdit e)
+    {
+        static int Accents(IEnumerable<string> words) => words.Sum(w => w.Count(c => char.IsLetter(c) && c > 'z'));
+        return Accents(e.NewWords) < Accents(e.OriginalWords);
+    }
+
     /// <summary>D211: the edit's text has a word in capitals (two letters or more) and its replacement has none.</summary>
     private static bool LosesCapitals(TextEdit e)
     {
@@ -196,7 +207,7 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
     /// </summary>
     private static bool DropsSymbol(string original, TextEdit e)
     {
-        static bool Kept(char c) => c is '&' or '#' or '@' or '%' or '[' or ']' or '(' or ')' or '{' or '}' or '"' or '“' or '”'
+        static bool Kept(char c) => c is '\t' or '&' or '#' or '@' or '%' or '[' or ']' or '(' or ')' or '{' or '}' or '"' or '“' or '”'   // D213: a Tab too (a table row's columns became spaces)
             or '*' or '/' or '\\' or '|' or '~' or '^' or '=' or '+' or '<' or '>' or '£' or '$' or '€'
             || char.IsSurrogate(c) || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.OtherSymbol;
         string was = original[e.Start..e.End];
@@ -232,6 +243,9 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
             // D197: nor by any other fix ("- cloeltc" -> "Collect"): a list's bullet at the start of a line stays.
             if (Learning.Tunables.RuleCapitalisationOnlyCase.On && RemovesBullet(original, e)) return RejectReason.CapitalisationChangesMore;
             if (Learning.Tunables.RuleKeepSymbols.On && DropsSymbol(original, e)) return RejectReason.DropsSymbol;   // D209
+            // D213 (the torture set: "café" became "cafe", "naïve" "naive" and "nave"): an accent the user typed is never taken away.
+            if (Learning.Tunables.RuleKeepAccents.On && DropsAccent(e))
+                return RejectReason.DropsSymbol;
             // D211 (the real model on generated messages: "TODO:" became "to do"): a word the user typed in capitals (an
             // acronym: ASAP, FYI, URGENT, TODO) stays in capitals. A typo in one may still be fixed into capitals
             // ("UGRENT" → "URGENT"), and D96's held Shift at a sentence start ("IT shouldn't") is judged below as before.
@@ -321,14 +335,28 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
             // D96: Shift held a key too long at a sentence start: "IT shouldn't" → "It shouldn't" (user report). "IT" is a
             // word (information technology), so the model, which has the context, decides; only at a sentence start.
             if (sentenceStart && Capitals.HeldShift(a) == b) continue;
-            // A stray capital mid-sentence: "On" → "on".
-            if (!sentenceStart && onlyFirstLetter && char.IsUpper(a[0]) && char.IsLower(b[0]) && speller.IsValid(b)) continue;
+            // A stray capital mid-sentence: "On" → "on". D213: not on a line in Title Case, where every capital is meant.
+            if (!sentenceStart && onlyFirstLetter && char.IsUpper(a[0]) && char.IsLower(b[0]) && speller.IsValid(b) && !InTitleCaseLine(original, e.SpanStart)) continue;
             // What was typed isn't a word as written: proper nouns and "i" ("london" → "London", "i" → "I"). The
             // dictionary lists "i" as a letter, so the pronoun and its contractions are named here.
             if (!speller.IsValid(a) || a is "i" || a.StartsWith("i'", StringComparison.Ordinal)) continue;
             return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// D213 (the torture set: "Minutes Of The Board Meeting" became "Minutes of the Board Meeting"): the line holding
+    /// <paramref name="at"/> is written in Title Case, a heading or subject line: three words or more, and most of them
+    /// (Rules.TitleCaseShare) start with a capital.
+    /// </summary>
+    private static bool InTitleCaseLine(string original, int at)
+    {
+        if (!Learning.Tunables.RuleKeepTitleCase.On) return false;
+        at = Math.Clamp(at, 0, original.Length);
+        int s = at > 0 ? original.LastIndexOf('\n', at - 1) + 1 : 0, e = original.IndexOf('\n', at);
+        var words = Tokeniser.Tokenise(original[s..(e < 0 ? original.Length : e)]).Where(t => t.IsWord && char.IsLetter(t.Text[0])).ToList();
+        return words.Count >= 3 && words.Count(t => char.IsUpper(t.Text[0])) >= Learning.Tunables.RuleTitleCaseShare.Value * words.Count;
     }
 
     /// <summary>

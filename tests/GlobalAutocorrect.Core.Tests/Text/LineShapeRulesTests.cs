@@ -70,6 +70,35 @@ public sealed class LineShapeRulesTests
     public void R4_5_D211_AWordTypedInCapitalsStaysInCapitals(string typed, string model, string expected) =>
         Assert.Equal(expected, After(typed, model));
 
+    [Theory]
+    [InlineData("Minutew Of The Board Meeting", "Minutes of the Board Meeting", "Minutes Of The Board Meeting")]
+    [InlineData("Agenda For The Team Away Dya", "Agenda for the Team Away Day", "Agenda For The Team Away Day")]
+    [InlineData("Hi Sam,\nNotes From The Planning Sesion", "Hi Sam,\nNotes from the Planning Session", "Hi Sam,\nNotes From The Planning Session")]
+    [InlineData("I saw it and The report was late", "I saw it and the report was late", "I saw it and the report was late")]   // a stray capital in a sentence: still fixed
+    public void R4_5_D213_ALineInTitleCaseKeepsItsCapitals(string typed, string model, string expected) =>
+        Assert.Equal(expected, After(typed, model));
+
+    [Theory]
+    [InlineData("Shlal we meet at the café", "Shall we meet at the cafe", "Shall we meet at the café")]
+    [InlineData("that was naïve of me, sorry", "that was naive of me, sorry", "that was naïve of me, sorry")]
+    [InlineData("That was a bit naïve of me, sory", "That was a bit nave of me, sorry", "That was a bit naïve of me, sorry")]   // the letter taken too
+    [InlineData("Day\tRoom\tTime", "Day Room Time", "Day\tRoom\tTime")]   // a table row's Tabs
+    [InlineData("Paper\t12\t£4.50 and pnes", "Paper 12 £4.50 and pens", "Paper\t12\t£4.50 and pens")]
+    public void R4_5_D213_AccentsAndTabsTheUserTypedStay(string typed, string model, string expected) =>
+        Assert.Equal(expected, After(typed, model));
+
+    [Theory]
+    [InlineData("résumé")]
+    [InlineData("café")]
+    [InlineData("jalapeño")]
+    public void R4_3_D213_TheInstantLayerLeavesAccentedWordsAlone(string word)
+    {
+        var h = new Simulated.Harness(model: s => s, latencyMs: 50);
+        h.Type($"I sent the {word} ");
+        h.Wait(3000);
+        Assert.Equal($"I sent the {word} ", h.Text);
+    }
+
     [Fact]
     public void R4_5_D196_D197_TheBrainCanSwitchThemOff()
     {

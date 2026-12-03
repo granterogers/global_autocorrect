@@ -31,6 +31,64 @@ jobs:
       slot: ${{ format('9{0}', github.run_number) }}   # a new seed every night
       editing: true
 
+  # D213: the third-party apps (D198: Firefox, VS Code, Notepad++, Obsidian, LibreOffice, OBS), installed on the runner
+  # itself, typed into with new generated messages every night: what sandbox-e2e.ps1 -Apps did on the user's PC. Three
+  # groups at once, each well inside the E2E job's time. Not in the release gate (it would take it past its limit).
+  apps:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: '1'
+            apps: 'firefox'
+            editors: 'firefox,firefox-contenteditable,firefox-prosemirror,firefox-lexical'
+          - group: '2'
+            apps: 'vscode,notepadpp,obsidian'
+            editors: 'vscode,notepadpp,obsidian,winforms,winforms-rich'
+          - group: '3'
+            apps: 'libreoffice'   # OBS: no Text source on a runner without a graphics card (D213); sandbox only
+            editors: 'libreoffice'
+    uses: ./.github/workflows/e2e.yml
+    with:
+      slot: ${{ format('8{0}{1}', github.run_number, matrix.group) }}   # its own seed (new messages) and artifact
+      apps: ${{ matrix.apps }}
+      editors: ${{ matrix.editors }}
+      shapes: true
+
+  # D213: the fuzzers that know the right answer (D203) and check every write (D61), run long: 20,000 and 5,000 sessions
+  # of planned typing against the real engine, with every kind of line the torture set has. Seeds 1..N, so a failure is
+  # replayed with the same GA_STRESS_SESSIONS on any PC.
+  fuzz:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_NOLOGO: '1'
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.403' # PLAN.md "Pinned versions" (2.4.c)
+      - name: Build
+        run: dotnet build tests/GlobalAutocorrect.Core.Tests -c Release -v q
+      - name: Oracle fuzzer, 20,000 sessions
+        env:
+          GA_STRESS_SESSIONS: '20000'
+        run: |
+          dotnet test --project tests/GlobalAutocorrect.Core.Tests -c Release --no-build -- --filter-class GlobalAutocorrect.Core.Tests.Engine.StressFuzzTests --output Detailed
+          $code = $LASTEXITCODE
+          $score = Join-Path ([IO.Path]::GetTempPath()) 'ga-stress-score.txt'
+          "### Oracle fuzzer (20,000 sessions)`n``````text`n$(Get-Content $score -Raw -ErrorAction SilentlyContinue)`n``````" >> $env:GITHUB_STEP_SUMMARY
+          exit $code
+      - name: Random-typing fuzzer, 5,000 sessions
+        if: always()
+        env:
+          GA_FUZZ_SESSIONS: '5000'
+        run: dotnet test --project tests/GlobalAutocorrect.Core.Tests -c Release --no-build -- --filter-class GlobalAutocorrect.Core.Tests.Engine.RandomTypingTests --output Detailed
+
   # D178: the one-command installer, in the PowerShell that comes with Windows (5.1), up to the checksum check: the
   # latest release is found, downloaded and matches SHA256SUMS.txt. Nothing is installed.
   one-command-install:

@@ -13,35 +13,13 @@ public static class LanguageGuess
     /// <summary>D175: the brain's "Lang.English".</summary>
     private static Learning.WordList English => Learning.WordLists.English;
 
-    // Each language's most common words that are NOT English words too.
-    private static readonly Dictionary<string, HashSet<string>> Others = new()
-    {
-        ["es"] = Set("el", "la", "los", "las", "que", "de", "y", "en", "un", "una", "es", "por", "para", "con", "lo", "como",
-            "más", "mas", "pero", "sus", "ya", "este", "esta", "esto", "porque", "entre", "cuando", "muy", "sin", "sobre",
-            "también", "hasta", "hay", "donde", "quien", "desde", "todo", "nos", "durante", "todos", "uno", "les", "ni",
-            "otros", "ese", "eso", "ellos", "qué", "unos", "yo", "otro", "otra", "él", "tanto", "esa", "estos", "mucho",
-            "nada", "muchos", "cual", "poco", "ella", "estar", "estas", "algo", "nosotros", "mi", "mis", "tú", "te", "ti",
-            "tu", "tus", "usted", "ustedes", "gracias", "hola", "buenos", "buenas", "días", "dias", "saludos", "señor",
-            "por favor", "favor", "está", "estoy", "estamos", "son", "soy", "fue", "ser", "tengo", "tiene", "tenemos",
-            "puede", "puedo", "hacer", "del", "al", "le", "se", "su", "muchas", "bien", "aquí", "aqui", "ahora", "mañana",
-            "manana", "hoy", "ayer", "necesito", "quiero", "vamos", "llamar", "correo", "también", "tambien", "pues"),
-        ["fr"] = Set("le", "les", "des", "et", "est", "une", "du", "dans", "qui", "pour", "pas", "sur", "avec", "ce", "il",
-            "elle", "nous", "vous", "ils", "mais", "ou", "où", "donc", "très", "tres", "aussi", "bonjour", "merci", "je",
-            "suis", "sont", "être", "avoir", "fait", "cette", "ces", "leur", "votre", "notre", "chez", "aujourd'hui"),
-        ["pt"] = Set("o", "os", "da", "do", "das", "dos", "em", "um", "uma", "não", "nao", "com", "para", "por", "mais",
-            "como", "mas", "foi", "ao", "ele", "ela", "das", "tem", "seu", "sua", "ou", "ser", "quando", "muito", "obrigado",
-            "obrigada", "olá", "ola", "você", "voce", "está", "estou", "também", "nós", "isso", "este", "esta"),
-        ["it"] = Set("il", "di", "che", "è", "e", "la", "per", "un", "una", "non", "sono", "con", "mi", "ma", "come",
-            "anche", "questo", "questa", "della", "delle", "degli", "nel", "nella", "grazie", "ciao", "buongiorno", "sei",
-            "molto", "perché", "perche", "cosa", "io", "lei", "lui", "noi", "voi", "loro"),
-        ["de"] = Set("der", "die", "das", "und", "ist", "nicht", "ich", "sie", "es", "ein", "eine", "zu", "den", "mit",
-            "auf", "für", "fur", "von", "sich", "dem", "auch", "wir", "ihr", "aber", "oder", "wie", "noch", "nach", "bei",
-            "danke", "bitte", "hallo", "guten", "morgen", "heute", "sehr", "gut", "habe", "haben", "wird", "werden"),
-    };
+    // Each language's most common words that are NOT English words too (D213: brain lists, "Lang.Spanish" and the rest).
+    private static readonly Learning.WordList[] Others =
+        [Learning.WordLists.Spanish, Learning.WordLists.French, Learning.WordLists.Portuguese, Learning.WordLists.Italian, Learning.WordLists.German];
 
-    private static HashSet<string> Set(params string[] words) =>
-        new(words.Where(w => !Learning.WordLists.English.Defaults.Contains(w, StringComparer.OrdinalIgnoreCase) && w is not ("a" or "no" or "me" or "come" or "son" or "pan" or "con" or "can" or "die")),
-            StringComparer.OrdinalIgnoreCase);
+    /// <summary>A word of <paramref name="list"/>'s language that isn't an English word too ("a", "no", "me", "come" never count).</summary>
+    private static bool OtherWord(Learning.WordList list, string w) =>
+        list.Contains(w) && !English.Contains(w) && w is not ("a" or "no" or "me" or "come" or "son" or "pan" or "con" or "can" or "die");
 
     /// <summary>Letters and marks English text never needs.</summary>
     private static bool ForeignMark(char c) => c is 'ñ' or 'Ñ' or '¿' or '¡' or 'ß' or 'ã' or 'õ' or 'ç' or 'à' or 'è' or 'ì' or 'ò'
@@ -59,7 +37,7 @@ public static class LanguageGuess
         int english = words.Count(English.Contains);
         int marks = Math.Min(3, text.Count(ForeignMark));
         int best = 0;
-        foreach (var set in Others.Values) best = Math.Max(best, words.Count(set.Contains));
+        foreach (var list in Others) best = Math.Max(best, words.Count(w => OtherWord(list, w)));
         int foreign = best + (best > 0 ? marks : text.Any(c => c is '¿' or '¡' or 'ñ' or 'Ñ') ? marks : 0);
         // A short line with no English word in it ("Hola Jose,") needs only one. D145: only a short one: a 14-word English
         // line with typos and no common word ("…building pas, email account, adn a desk ear he window.") counted as French.

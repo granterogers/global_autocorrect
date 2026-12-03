@@ -11,7 +11,7 @@ internal static class Program
           GlobalAutocorrect.DataGen userstyle --tuning <tuning.jsonl> --out <userstyle.jsonl> --seed <int> --per-kind <int>
           GlobalAutocorrect.DataGen learning --local <apphealth.json> --pc <id> --dir <data/learning> --out <brain/brain.json>
           GlobalAutocorrect.DataGen brain-defaults --out <brain/brain.json>
-          GlobalAutocorrect.DataGen shapes --tuning <tuning.jsonl> --out <shapes.jsonl> --seed <int> --count <int> [--rich true]
+          GlobalAutocorrect.DataGen shapes --tuning <tuning.jsonl> --out <shapes.jsonl> --seed <int> --count <int> [--rich true | --torture true]
         """;
 
     private static int Main(string[] args)
@@ -53,7 +53,8 @@ internal static class Program
                 // D195: messages in the shapes people type, paragraphs from the tuning set only (6.1).
                 if (!Has(opts, "tuning", "out", "seed", "count") || !int.TryParse(opts["seed"], out int seed) || !int.TryParse(opts["count"], out int count)) return Fail();
                 var paragraphs = JsonLines.Read<CleanMessage>(opts["tuning"]).Select(m => m.Clean).Where(c => !c.Contains('\n')).Distinct().ToList();
-                var items = opts.ContainsKey("rich") ? Shapes.GenerateRich(paragraphs, seed, count) : Shapes.Generate(paragraphs, seed, count);   // D209
+                var items = opts.ContainsKey("torture") ? Shapes.GenerateTorture(paragraphs, seed, count)   // D213
+                    : opts.ContainsKey("rich") ? Shapes.GenerateRich(paragraphs, seed, count) : Shapes.Generate(paragraphs, seed, count);   // D209
                 JsonLines.Write(opts["out"], items);
                 Console.WriteLine($"shapes: {items.Count} messages ({string.Join(", ", items.GroupBy(i => i.Level).Select(g => $"{g.Key} {g.Count()}"))}) -> {opts["out"]}");
             }

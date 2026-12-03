@@ -61,6 +61,10 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         if (IsObviousNonWord is null || _pending is not null || clock.NowMs - session.LastKeyAtMs < options.RevisitAfterMs) return false;
         if (_revisitGeneration != session.Generation) { _revisited.Clear(); _revisitGeneration = session.Generation; }
         if (_revisited.Count >= MaxRevisitsPerSession) return false;
+        // D213 (GitHub's app run: 5-6% of a core at rest after typing): a record that turned up nothing to look back at is
+        // not spell-checked again on every 25 ms tick while the user is away; only once it changes.
+        var state = (session.Generation, session.LastKeySeq, session.Length);
+        if (state == _revisitQuiet) return false;
         string typed = session.Typed;
         var spans = FinishedSentences(typed);
         for (int k = spans.Count - 1; k >= 0; k--)
@@ -79,8 +83,11 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
                 KeyAtMs: -1);   // D64: a look-back, seconds after the last key by design: not a wait the user feels
             return true;
         }
+        _revisitQuiet = state;
         return false;
     }
+
+    private (long, long, int) _revisitQuiet = (-1, -1, -1);
 
     private bool HasObviousNonWord(string sentence) =>
         Tokeniser.Tokenise(sentence).Any(t => t.IsWord && !t.IsProtected && t.Length >= 2 && char.IsLower(t.Text[0])

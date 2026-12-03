@@ -44,6 +44,10 @@ on:
         description: 'D143: type the messages of this stress slot again (the slot number from a stress run), to compare two builds'
         type: string
         default: ''
+      apps:
+        description: 'D213: install these third-party apps on the runner first (firefox,vscode,notepadpp,obsidian,libreoffice,obs); give their editors in "editors"'
+        type: string
+        default: ''
   push:
     branches: [main, ci-e2e, gate-e2e]   # D149: gate-*: this PC's gates, apart from the cloud routine's ci-*
   workflow_call:
@@ -80,13 +84,17 @@ on:
         description: 'D208: run the editing test (edits mid-typing in every editor) instead'
         type: boolean
         default: false
+      apps:
+        description: 'D213: install these third-party apps on the runner first (fetch-test-apps.ps1 names)'
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
   # A push cancels the run before it on the same branch; nightly copies never cancel each other.
-  group: e2e-${{ github.ref }}${{ inputs.slot && format('-nightly-{0}', inputs.slot) || '' }}
+  group: e2e-${{ github.ref }}${{ inputs.slot && format('-nightly-{0}', inputs.slot) || '' }}${{ inputs.apps && format('-apps-{0}', inputs.apps) || '' }}   # D213: each app group its own
   cancel-in-progress: ${{ !inputs.slot }}
 
 jobs:
@@ -125,6 +133,40 @@ jobs:
 
       - name: Build
         run: dotnet build GlobalAutocorrect.slnx -c Debug --no-restore -v q
+
+      # D213: the third-party apps the sandbox tests typed into (D198), installed straight on this runner, which is thrown
+      # away afterwards, so nothing of it needs the user's PC. Only the official, signature-checked installers the user
+      # approved (fetch-test-apps.ps1), kept between runs and fetched afresh each week (newer versions).
+      - name: Week
+        id: week
+        if: inputs.apps != ''
+        env:
+          APPS: ${{ inputs.apps }}
+        run: |
+          "week=$(Get-Date -UFormat '%Y-%V')" >> $env:GITHUB_OUTPUT
+          "apps=$($env:APPS -replace '[^a-z0-9]', '-')" >> $env:GITHUB_OUTPUT   # a cache key can't hold a comma
+
+      - name: Test apps cache
+        if: inputs.apps != ''
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\GlobalAutocorrect\cache\apps
+          key: test-apps-${{ steps.week.outputs.apps }}-${{ hashFiles('scripts/fetch-test-apps.ps1') }}-${{ steps.week.outputs.week }}
+          restore-keys: test-apps-${{ steps.week.outputs.apps }}-${{ hashFiles('scripts/fetch-test-apps.ps1') }}-
+
+      - name: Install test apps
+        if: inputs.apps != ''
+        env:
+          GH_TOKEN: ${{ github.token }}   # the GitHub releases API: the runners' shared addresses hit its anonymous limit
+          APPS: ${{ inputs.apps }}
+        run: |
+          ./scripts/fetch-test-apps.ps1 -Only ($env:APPS -split ',')
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          # No Windows toasts (an app installed, a tip): one took the keyboard mid-test in the sandbox (D198).
+          reg add HKCU\Software\Microsoft\Windows\CurrentVersion\PushNotifications /v ToastEnabled /t REG_DWORD /d 0 /f | Out-Null
+          ./scripts/sandbox-apps.ps1 -Apps $env:APPS -From (Join-Path $env:LOCALAPPDATA 'GlobalAutocorrect\cache\apps') -Log "$PWD\artifacts\apps.log"
+          Get-Content artifacts/apps.log
+          $global:LASTEXITCODE = 0
 
       # Windows only lets a window take the foreground when its process had the last input, or the foreground lock
       # time-out (200 s by default) has passed since any input. On the user's PC the test's own typing and clicks
@@ -262,4 +304,5 @@ jobs:
             artifacts/diagnostics/
             artifacts/probe/
             artifacts/realtyping/
+            artifacts/apps.log
           if-no-files-found: warn
