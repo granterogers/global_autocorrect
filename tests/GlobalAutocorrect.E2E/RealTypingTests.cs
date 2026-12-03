@@ -310,7 +310,11 @@ public sealed class RealTypingTests
         Assert.True(watch.FocusTaken == 0 && windows.Length == 0, $"{editor}: the app took the focus ({watch.FocusTaken} samples) or showed a window [{windows}] (D206)");
         // D206: budgets, from the first measured run (sandbox: typing 3-4% of a core, at rest about 1%, 200 MB), with room
         // for slower machines: a change that makes the app heavier fails here.
-        Assert.True(typingCpu < 0.15 && idleCpu < 0.03 && watch.PeakPrivateMb < 400, $"{editor}: CPU while typing {typingCpu:P1} (budget 15%), at rest {idleCpu:P1} (3%), peak memory {watch.PeakPrivateMb} MB (400) (D206); at start {startCpu:P1}");
+        // D213: at rest, 3% or 3 points above the app's own reading before typing, whichever is more. GitHub's runners read
+        // up to 5.7% before a key was typed (Firefox's Lexical page): the machine, not the app. Work left running after the
+        // typing still fails (6.2% against 1.6% at start, the look-back fixed in D213).
+        double idleBudget = Math.Max(0.03, startCpu + 0.03);
+        Assert.True(typingCpu < 0.15 && idleCpu < idleBudget && watch.PeakPrivateMb < 400, $"{editor}: CPU while typing {typingCpu:P1} (budget 15%), at rest {idleCpu:P1} ({idleBudget:P1}), peak memory {watch.PeakPrivateMb} MB (400) (D206); at start {startCpu:P1}");
         Assert.True(desyncs == 0 && score.Damaged.Count == 0 && score.Missed <= allowedMisses,
             $"{editor}: fixed {score.Fixed}/{score.NeedFix}, missed {score.Missed}, damaged {score.Damaged.Count} " +
             $"[{string.Join("; ", score.Damaged)}], missed words [{string.Join("; ", score.MissedWords)}], desyncs {desyncs}, verify failures {verifyFails}; {app.Diagnostics()}");
