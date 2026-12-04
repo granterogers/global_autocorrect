@@ -33,7 +33,7 @@ jobs:
       adversary: ${{ matrix.adversary }}
       shapes: ${{ !matrix.adversary }}   # D195: the well-behaved model's run types new generated emails, chat and lists
       repeat: '1'
-      editors: 'notepad,wpf,winforms,textarea,contenteditable,prosemirror,lexical,ckeditor,quill,tinymce,slate,intercom,email,chat,teams'
+      editors: 'notepad,wpf,winforms,textarea,contenteditable,prosemirror,lexical,ckeditor,quill,tinymce,slate,intercom,tiptap,email,chat,teams'
 
   report:
     needs: e2e

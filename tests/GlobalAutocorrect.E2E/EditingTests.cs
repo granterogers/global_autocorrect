@@ -45,7 +45,7 @@ public sealed class EditingTests
     /// <summary>Editors that type these keys alike. GA_RT_EDITORS narrows them, as for the real-typing test.</summary>
     public static TheoryData<string> Editors()
     {
-        string[] all = ["wpf", "winforms", "textarea", "contenteditable", "prosemirror", "lexical", "ckeditor", "quill", "tinymce", "slate", "intercom", "email", "teams"];
+        string[] all = ["wpf", "winforms", "textarea", "contenteditable", "prosemirror", "lexical", "ckeditor", "quill", "tinymce", "slate", "intercom", "tiptap", "email", "teams"];
         var only = Environment.GetEnvironmentVariable("GA_RT_EDITORS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var data = new TheoryData<string>();
         foreach (var e in only is { Length: > 0 } ? all.Intersect(only) : all) data.Add(e);

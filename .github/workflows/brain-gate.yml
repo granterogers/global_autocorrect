@@ -33,7 +33,7 @@ jobs:
       varied: true
       adversary: ${{ matrix.adversary }}
       repeat: '1'
-      editors: 'notepad,wpf,textarea,contenteditable,prosemirror,lexical,ckeditor,quill,tinymce,slate,intercom,email,chat,teams'
+      editors: 'notepad,wpf,textarea,contenteditable,prosemirror,lexical,ckeditor,quill,tinymce,slate,intercom,tiptap,email,chat,teams'
 
   real-use:
     uses: ./.github/workflows/real-use.yml

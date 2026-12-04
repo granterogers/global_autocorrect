@@ -91,7 +91,7 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
         // D105: why a field is left alone, once per change (program name and a status, never text): in Windows Sandbox
         // the screen tests made no fixes at all, and nothing said why.
         string why = $"{s.ProcessName} {status}";
-        if (why != _lastStatus) { _lastStatus = why; if (status != TargetStatus.Ok) diagnose?.Invoke($"read: app={s.ProcessName} status={status} field={FieldClass(s.ClassName)}{OwnWindow(s.ProcessName)}{(s.Source.StartsWith("ia2:", StringComparison.Ordinal) ? " via=" + s.Source : "")} (D105, D164: the kind of editor, never text)"); }
+        if (why != _lastStatus) { _lastStatus = why; if (status != TargetStatus.Ok) diagnose?.Invoke($"read: app={s.ProcessName} status={status} field={FieldClass(s.ClassName)}{OwnWindow(s.ProcessName)}{(s.Source.StartsWith("ia2:", StringComparison.Ordinal) || s.Source.StartsWith("sel:", StringComparison.Ordinal) ? " via=" + s.Source : "")} (D105, D164: the kind of editor, never text)"); }
         if (status != TargetStatus.Ok) return TextWindow.Unavailable(status, id);
         _lastPid = s.ProcessId;
         NativeMethods.GetWindowThreadProcessId(NativeMethods.GetForegroundWindow(), out uint fg);

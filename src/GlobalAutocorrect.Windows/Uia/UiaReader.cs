@@ -95,17 +95,9 @@ public sealed class UiaReader
             }
             if (caret is null && (p1 ??= el.GetCurrentPattern(TextPatternId)) is IUIAutomationTextPattern tp)
             {
-                var sel = tp.GetSelection();
-                if (sel is not null && sel.Length == 1)
-                {
-                    var r = sel.GetElement(0);
-                    if (r.CompareEndpoints(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, r, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End) == 0)
-                    {
-                        caret = r;
-                        source = "Selection";
-                    }
-                }
-                if (caret is null) return UiaSnapshot.Fail(ReadStatus.CaretUnknown, pid, proc, type);   // 10.6.c
+                caret = CaretOf(tp, out string why);
+                source = "Selection";
+                if (caret is null) return UiaSnapshot.Fail(ReadStatus.CaretUnknown, pid, proc, type) with { Source = why };   // 10.6.c
             }
             // D199: no text pattern: Scintilla (Notepad++) and IAccessible2 (LibreOffice) are asked their own way.
             if (caret is null) return NonUiaReaders.Read(el, pid, proc, type, beforeChars, afterChars) ?? UiaSnapshot.Fail(ReadStatus.NoTextPattern, pid, proc, type);
@@ -124,14 +116,13 @@ public sealed class UiaReader
                 p1 = el.GetCurrentPattern(TextPatternId);
                 caret = (p2 as IUIAutomationTextPattern2)?.GetCaretRange(out _);
                 source = "TextPattern2";
-                if (caret is null && p1 is IUIAutomationTextPattern ftp && ftp.GetSelection() is { Length: 1 } fsel
-                    && fsel.GetElement(0) is var fr
-                    && fr.CompareEndpoints(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, fr, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End) == 0)
+                string why = "";
+                if (caret is null && p1 is IUIAutomationTextPattern ftp && CaretOf(ftp, out why) is { } fr)
                 {
                     caret = fr;
                     source = "Selection";
                 }
-                if (caret is null) return UiaSnapshot.Fail(ReadStatus.CaretUnknown, pid, proc, type);   // never the page's text instead
+                if (caret is null) return UiaSnapshot.Fail(ReadStatus.CaretUnknown, pid, proc, type) with { Source = why };   // never the page's text instead
             }
 
             var before = caret.Clone();
@@ -157,6 +148,30 @@ public sealed class UiaReader
         {
             return UiaSnapshot.Fail(ReadStatus.Failed, pid, proc, type);
         }
+    }
+
+    /// <summary>
+    /// The caret from the field's selection (10.6.a): one range, collapsed. D215 (user report, Intercom in Edge: in a reply
+    /// of several lines the caret was unknown, so typos stayed, fixes after Enter were dropped and keys were held): Chromium
+    /// can report the caret at a paragraph's edge in TipTap/ProseMirror as a range from the end of one paragraph to the
+    /// start of the next. A range holding no text, or only a line break, is not something the user selected: its end is
+    /// the caret (where it is after Enter). If that is ever wrong, the reads stop matching the keys and nothing is written
+    /// (D124). Otherwise <paramref name="why"/> says, in counts only, why there is no caret.
+    /// </summary>
+    private static IUIAutomationTextRange? CaretOf(IUIAutomationTextPattern tp, out string why)
+    {
+        why = "";
+        var sel = tp.GetSelection();
+        if (sel is null || sel.Length != 1) { why = $"sel:ranges={sel?.Length ?? -1}"; return null; }
+        var r = sel.GetElement(0);
+        if (r.CompareEndpoints(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, r, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End) == 0) return r;
+        string t = r.GetText(4) ?? "";
+        bool breaksOnly = t.Length <= 2 && t.All(c => c is '\n' or '\r');
+        why = $"sel:span={(t.Length >= 4 ? "4+" : t.Length.ToString(System.Globalization.CultureInfo.InvariantCulture))}{(breaksOnly ? "-breaks" : "")}";
+        if (!breaksOnly || !Core.Learning.Tunables.ReadBreakSelectionIsCaret.On) return null;
+        var caret = r.Clone();
+        caret.MoveEndpointByRange(TextPatternRangeEndpoint.TextPatternRangeEndpoint_Start, r, TextPatternRangeEndpoint.TextPatternRangeEndpoint_End);
+        return caret;
     }
 
     /// <summary>

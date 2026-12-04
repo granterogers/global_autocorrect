@@ -13,6 +13,7 @@ await build({
     tinymce: 'src/tinymce.js',
     slate: 'src/slate.jsx',
     chatbox: 'src/chatbox.js',   // D113: intercom.html and chat.html
+    tiptap: 'src/tiptap.js',     // D215: Intercom's real reply box
   },
   outdir: 'dist',
   bundle: true,

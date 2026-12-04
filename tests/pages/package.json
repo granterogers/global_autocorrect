@@ -7,6 +7,9 @@
   },
   "devDependencies": {
     "@lexical/rich-text": "0.53.0",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
     "ckeditor5": "49.0.0",
     "esbuild": "0.28.2",
     "lexical": "0.53.0",
