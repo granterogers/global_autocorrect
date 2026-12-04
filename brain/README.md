@@ -110,6 +110,8 @@ Switches are 1 (on) or 0 (off).
 | `Apps.ProseInCodeEditors` | 1 | 0–1 | D198: VS Code, Notepad++ and other code editors are corrected on a prose file (.md, .txt, untitled), never on code |
 | `Apps.ScintillaReader` | 1 | 0–1 | D199: Notepad++ and other Scintilla editors are read with their own window messages (they give UI Automation no text) |
 | `Apps.Ia2Reader` | 1 | 0–1 | D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text) |
+| `Suggest.ShownWaitMs` | 800 | 0–3000 | D216: after Tab types a completion, the engine waits up to this long for the field to show it before checking or fixing anything (Intercom's heavy page was still taking its letters) |
+| `Suggest.MarkTakesSpace` | 1 | 0–1 | D216: a full stop, comma or other mark typed straight after a Tab completion goes where the completion's space is ("questions ." became "questions.") |
 | `Read.BreakSelectionIsCaret` | 1 | 0–1 | D215: a selection holding no text, or only a line break, is the caret at its end: Chromium reports the caret that way at a paragraph's edge in TipTap/ProseMirror (Intercom), and the caret was taken as unknown |
 | `Place.TailWithoutLastBreak` | 0 | 0–1 | D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely |
 | `Write.SameScreenLine` | 1 | 0–1 | D213: where the brain keeps fixes on the caret's own line ("same-line"), a fix on a line the box wrapped counts as another line: Firefox takes one more arrow at a wrap |

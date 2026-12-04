@@ -231,7 +231,8 @@ public sealed class CorrectionEngine
         if (k.Kind == KeyKind.Char && k.Char == '\n') NoticeEnter();   // D154: before Apply, while the record still has the line
         var effect = Session.Apply(k);
         if (k.Kind is KeyKind.FocusChange or KeyKind.Click) _targetOk = null;   // possibly a different field now
-        if (Paused || Target is null) return;
+        if (Paused || Target is null) { _ownSpaceAt = -1; return; }
+        TakesOwnSpaceBack(k);   // D216
 
         if (effect.Word is { } typedBack && _undo.Recent.Count > 0) NoticeTypedBack(typedBack);   // D84: before it could be "fixed" again
         string? fix = null;
@@ -263,6 +264,28 @@ public sealed class CorrectionEngine
             _d.PhraseWord?.Invoke(null);
         if (aiStartsNow)
             _ai!.Start(Session, Target, _gate.IsDesynced);   // 4.4.a sentence end
+    }
+
+    private int _ownSpaceAt = -1;
+    private long _ownSpaceGeneration;
+
+    /// <summary>
+    /// D216 (user report, Intercom: "I click on tab to autocomplete... then I put a period, and there's a space before the
+    /// period"): Tab types the word and a space (D80); a full stop, comma or other mark typed straight after goes where the
+    /// space is, as on a phone keyboard. The space was the app's own, so this is never the user's spacing changed. D55's
+    /// tidy did this only at the next space, and on a key that sends the sentence to the AI (Enter after "."), left it to
+    /// the AI, which kept it. Any other key first, and the space is the user's to keep.
+    /// </summary>
+    private bool TakesOwnSpaceBack(KeyInput k)
+    {
+        int at = _ownSpaceAt;
+        _ownSpaceAt = -1;
+        if (at < 0 || !Learning.Tunables.SuggestMarkTakesSpace.On || k.Kind != KeyKind.Char || k.Char is not ('.' or ',' or ';' or ':' or '!' or '?')) return false;
+        string typed = Session.Typed;
+        if (Session.Generation != _ownSpaceGeneration || typed.Length != at + 2 || typed[at] != ' ' || typed[at + 1] != k.Char) return false;
+        _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, at, at + 2, " " + k.Char, k.Char.ToString(), _d.Clock.NowMs, k.Seq));
+        _gate.TryWrite(Target!);   // straight away; Enter typed next is held until it is in (D154, D157)
+        return true;
     }
 
     /// <summary>D116: the paragraph being typed, as far as the typed record goes.</summary>
@@ -491,6 +514,20 @@ public sealed class CorrectionEngine
         if (!Target.ReadWindow().CaretKnown) return false;
         if (!Target.ApplyEdit(0, 0, text)) return false;
         Session.ApplyOwnEdit(Session.Length, Session.Length, text);
+        _ownSpaceAt = text.EndsWith(' ') ? Session.Length - 1 : -1;   // D216: the space Tab typed after the word
+        _ownSpaceGeneration = Session.Generation;
+        // D216 (sandbox, Intercom's heavy page: Tab, then ". Enter Kind regards"): the page was still taking the
+        // completion's letters when the next check read it, saw the field short of the record, started the record again
+        // from the field, and a fix then placed while the letters were still landing put the user's next keys before the
+        // completion. Nothing goes on until the field shows the completion (or the wait runs out, and the usual in-step
+        // checks decide). The user's keys meanwhile reach the app in order; only the engine waits.
+        string want = TextNorm.Normalise(text).TrimEnd();
+        for (int waited = 0; waited < Learning.Tunables.SuggestShownWaitMs.Int; waited += 20)
+        {
+            var w = Target.ReadWindow();
+            if (!w.CaretKnown || TextNorm.Normalise(w.Before).TrimEnd().EndsWith(want, StringComparison.Ordinal)) break;
+            Thread.Sleep(20);
+        }
         return true;
     }
 

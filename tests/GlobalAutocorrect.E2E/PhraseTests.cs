@@ -15,7 +15,7 @@ public sealed class PhraseTests
     private static string Model(string s) => s;
 
     /// <summary>The phrases file as the app keeps it: encrypted for this Windows user (synthetic text).</summary>
-    private static void LearnedPhrase(string dataDir)
+    internal static void LearnedPhrase(string dataDir)
     {
         var day = new DateOnly(2026, 11, 1);
         var m = new PhraseMemory(() => day);
