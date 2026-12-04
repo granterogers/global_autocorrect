@@ -44,10 +44,14 @@ public sealed class OverlayTests
         finally { close(); }
     }
 
+    // D216: the browser ones too (GitHub, 2026-12-04: CKEditor on main, spaced lines on the gate, the same code passing
+    // between): "no suggestion text was found in the overlay" against the runner's timing. Reported apart, as D138.
+    [Trait("Flaky", "yes")]
     [Fact]
     public Task R7_6_SuggestionIsTheFieldsTextSize_CKEditor() => InBrowser("ckeditor");
 
     /// <summary>D79: lines spaced out as in Intercom, so the caret is taller than the text (the user saw it too large).</summary>
+    [Trait("Flaky", "yes")]
     [Fact]
     public Task R7_6_SuggestionIsTheFieldsTextSize_SpacedLines_D79() => InBrowser("spaced");
 

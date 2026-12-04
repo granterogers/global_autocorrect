@@ -260,12 +260,18 @@ public sealed class AppUnderTest : IDisposable
     private long Counter(string name)
     {
         Thread.Sleep(1200);   // the app saves counts every second under E2E
-        try
+        // D216 (GitHub gate: "lexical: fixed 9/9, damaged 0, desyncs -1"): the read met the app saving the file. Again
+        // shortly, as the save takes a moment; -1 only if it never comes free.
+        for (int attempt = 0; ; attempt++)
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(DataDir, "counters.json")));
-            return doc.RootElement.GetProperty("Counts").TryGetProperty(name, out var v) ? v.GetInt64() : 0;
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(DataDir, "counters.json")));
+                return doc.RootElement.GetProperty("Counts").TryGetProperty(name, out var v) ? v.GetInt64() : 0;
+            }
+            catch (Exception e) when ((e is IOException || e is JsonException) && attempt < 10) { Thread.Sleep(100); }
+            catch (IOException) { return -1; }
         }
-        catch (IOException) { return -1; }
     }
 
     public void Dispose()
