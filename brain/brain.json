@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-03T18:00:11Z",
+  "updated": "2026-12-05T19:10:00Z",
   "apps": {
     "chatgpt": {
       "writes": 41.3,
@@ -344,7 +344,9 @@
       "add": [
         "oe=or",
         "apprectea=appreciate",
-        "hpe=hope"
+        "hpe=hope",
+        "ttthe=the",
+        "tttthe=the"
       ],
       "remove": null
     }
