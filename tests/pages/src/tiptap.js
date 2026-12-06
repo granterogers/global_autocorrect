@@ -12,7 +12,9 @@ const role = q.get('role') !== '0';
 
 const editor = new Editor({
   element: document.getElementById('ed'),
-  extensions: [StarterKit],
+  // D218: no markdown shortcuts: a typed "- " or "1. " at a line start became a list item and the page itself swallowed the
+  // marker (stress run 97: "4 words instead of 5"). Intercom's box keeps what was typed.
+  extensions: [StarterKit.configure({ bulletList: false, orderedList: false, listItem: false, heading: false, blockquote: false, codeBlock: false, horizontalRule: false })],
   content: '<p></p>',
   editorProps: { attributes: role ? { role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Reply' } : {} },
   autofocus: 'end',
