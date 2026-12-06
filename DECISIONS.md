@@ -262,3 +262,5 @@ Each entry: requirement ID, the decision, and why. The brief (`BRIEF.md`) wins o
   Gate follow-up: on GitHub the Tab test failed once on the email page (Tab before the suggestion was armed), and two browser overlay tests failed on runs a pass apart with the same code; all three are reported apart as D138/D147 do (`Flaky`), the sequence itself runs whole in the sandbox and its logic in unit tests. The E2E harness read the counters file while the app saved it ("desyncs -1"): it reads again.
 
 - **D217 (4.3, D175; stress issue #4, run 92):** "ttthe" (a held key, meant "the") became "tithe" in every editor: the dictionary's only word one letter away beat "the" (two deletions). Brain change, no build: `Instant.Fixes` gains ttthe=the and tttthe=the.
+
+- **D218 (4.3, D175; stress issue #4, run 95):** "Der" at the start of a message (meant "Dear") was missed in every editor: not a dictionary word, and with no sentence yet the AI left it. Brain change, no build: `Instant.Fixes` gains der=dear.
