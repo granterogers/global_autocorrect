@@ -22,6 +22,21 @@ public sealed class TabCompletionSpaceTests
         Assert.Equal($"let me know if you have any questions{mark}", h.Text);
     }
 
+    /// <summary>D219 (the human typist, sandbox: "it's been a while !"): Shift goes down before "!", "?" and ":".</summary>
+    [Theory]
+    [InlineData('!')]
+    [InlineData('?')]
+    [InlineData(':')]
+    public void R7_4_D219_AShiftedMarkTakesTheSpaceToo(char mark)
+    {
+        var h = new Harness();
+        h.Type("it's been a ");
+        Assert.True(h.Engine.InsertAtCaret("while "));
+        h.Engine.OnInput(h.Ed.Modifier());   // Shift down
+        h.Type(mark.ToString());
+        Assert.Equal($"it's been a while{mark}", h.Text);
+    }
+
     [Fact]
     public void R7_4_D216_EnterStraightAfterTheFullStopKeepsTheFix()
     {

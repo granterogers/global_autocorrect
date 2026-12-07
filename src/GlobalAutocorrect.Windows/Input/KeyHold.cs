@@ -31,6 +31,10 @@ public static class KeyHold
 
     public static bool Active { get { lock (Gate) return _on; } }
 
+    /// <summary>D216: how long the user's first held key waited, in ms, at each release (a number only). Set by the app.</summary>
+    public static Action<string, double>? Measured { get; set; }
+    private static long _firstHeldAt;
+
     private static long _heldCounted;
 
     /// <summary>D128: keys held since <see cref="Begin"/> that the hook counted in its key sequence. They never reached the
@@ -57,6 +61,7 @@ public static class KeyHold
         {
             if (!_on) return false;
             if (counted) Interlocked.Increment(ref _heldCounted);
+            if (Held.Count == 0) _firstHeldAt = Environment.TickCount64;
             Held.Add(ToInput(vk, scan, llFlags, down));
             return true;
         }
@@ -82,6 +87,7 @@ public static class KeyHold
                 batch = [.. Held];
                 Held.Clear();
             }
+            if (replayed == 0) Measured?.Invoke("keys.heldMs", Environment.TickCount64 - _firstHeldAt);   // D216
             Sender(batch);
             replayed += batch.Length;
         }

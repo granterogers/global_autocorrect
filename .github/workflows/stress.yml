@@ -24,14 +24,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        adversary: [false, true]
+        # D219: every run types as the user does (suggestions taken with Tab and read back, marks straight after,
+        # Escape, arrows back, words retyped, holds of their keys measured); a third types as the users who turned
+        # suggestions off.
+        include:
+          - { adversary: false, plain: false, kind: '0' }
+          - { adversary: true, plain: false, kind: '1' }
+          - { adversary: false, plain: true, kind: '2' }
     uses: ./.github/workflows/e2e.yml
     with:
-      slot: ${{ format('{0}{1}', github.run_number, matrix.adversary && '1' || '0') }}
+      slot: ${{ format('{0}{1}', github.run_number, matrix.kind) }}
       chaos: true
       varied: true
       adversary: ${{ matrix.adversary }}
-      shapes: ${{ !matrix.adversary }}   # D195: the well-behaved model's run types new generated emails, chat and lists
+      shapes: ${{ !matrix.adversary }}   # D195: the well-behaved model's runs type new generated emails, chat and lists
+      plain: ${{ matrix.plain }}
       repeat: '1'
       editors: 'notepad,wpf,winforms,textarea,contenteditable,prosemirror,lexical,ckeditor,quill,tinymce,slate,intercom,tiptap,email,chat,teams'
 

@@ -278,6 +278,9 @@ public sealed class CorrectionEngine
     /// </summary>
     private bool TakesOwnSpaceBack(KeyInput k)
     {
+        // D219 (the human typist, sandbox: "it's been a while !" after a completion): Shift, pressed for "!", "?" or ":",
+        // came first and cleared the note. Keys that change nothing in the text leave it for the mark behind them.
+        if (k.Kind == KeyKind.Other) return false;
         int at = _ownSpaceAt;
         _ownSpaceAt = -1;
         if (at < 0 || !Learning.Tunables.SuggestMarkTakesSpace.On || k.Kind != KeyKind.Char || k.Char is not ('.' or ',' or ';' or ':' or '!' or '?')) return false;

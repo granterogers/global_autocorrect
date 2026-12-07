@@ -36,6 +36,10 @@ on:
         description: 'D195: type generated emails, chat and lists (a new set for the slot), not the tuning set'
         type: boolean
         default: false
+      plain:
+        description: 'D219: the old typist (suggestions off, no Tab). Without it every run types as a person: suggestions taken with Tab and read back, marks straight after, Escape, arrows back, words retyped; holds of their keys measured'
+        type: boolean
+        default: false
       editing:
         description: 'D208: run the editing test (edits mid-typing in every editor) instead'
         type: boolean
@@ -78,6 +82,10 @@ on:
         default: false
       shapes:
         description: 'D195: type generated emails, chat and lists (a new set for the slot), not the tuning set'
+        type: boolean
+        default: false
+      plain:
+        description: 'D219: the old typist (suggestions off, no Tab). Without it every run types as a person: suggestions taken with Tab and read back, marks straight after, Escape, arrows back, words retyped; holds of their keys measured'
         type: boolean
         default: false
       editing:
@@ -256,6 +264,7 @@ jobs:
           GA_RT_VARIED: ${{ inputs.varied && '1' || '' }}
           GA_RT_ADVERSARY: ${{ inputs.adversary && '1' || '' }}
           GA_RT_SHAPES: ${{ inputs.shapes && '1' || '' }}
+          GA_RT_HUMAN: ${{ inputs.plain && '0' || '' }}   # D219: empty (a push, the gate) types as a person
           GA_EDITING: ${{ inputs.editing && '1' || '' }}
           GA_RT_SHAPES_SEED: ${{ inputs.slot || inputs.seed || '1' }}
           MSBUILDDISABLENODEREUSE: '1'
@@ -283,6 +292,8 @@ jobs:
             $rows | Add-Content $env:GITHUB_STEP_SUMMARY
             $rows | ForEach-Object { Write-Host $_ }
           }
+          # D219: what the human typist did with the suggestions, and the longest their keys waited.
+          if (Test-Path artifacts/realtyping/human.md) { "`n### Typed as a person (D219)`n" + (Get-Content artifacts/realtyping/human.md -Raw) | Add-Content $env:GITHUB_STEP_SUMMARY }
           if ($code -ne 0) { throw "E2E tests failed (exit code $code)" }
 
       - name: Stop screen recorder

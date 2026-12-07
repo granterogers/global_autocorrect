@@ -78,6 +78,8 @@ public static class EnterGate
     public static Func<INPUT[], bool> Send { get; set; } = SendInputWriter.Send;
     public static Func<nint> Foreground { get; set; } = GetForegroundWindow;
     public static Action<string>? Diagnose { get; set; }
+    /// <summary>D216: how long Enter (and the keys behind it) waited, in ms, at each release (a number only).</summary>
+    public static Action<string, double>? Measured { get; set; }
 
     /// <summary>
     /// Hook thread, for the user's own key events only. True: the event is held (the hook swallows it). Enter starts a
@@ -198,6 +200,7 @@ public static class EnterGate
             return new Batch(null, $"enter-hold: {keys.Length} held key events dropped, the window changed (D154, no text)");
         }
         if (keys.Length == 0) { _state = State.Idle; return default; }
+        if (_state == State.Holding) Measured?.Invoke("enter.heldMs", Environment.TickCount64 - _heldAt);   // D216
         _state = State.Draining;
         Schedule(next);
         return new Batch(keys.Select(k => KeyHold.ToInput(k.Vk, k.Scan, k.Flags, k.Down, ReplayTag)).ToArray(),

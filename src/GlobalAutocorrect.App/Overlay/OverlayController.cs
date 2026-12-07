@@ -40,17 +40,47 @@ public sealed class OverlayController
     {
         if (_host.Paused || _host.Predictor is not { Enabled: true } || k.Kind is not (KeyKind.Char or KeyKind.Backspace))
         {
+            // D219: a Tab the arm didn't take while a suggestion was on screen: why (key numbers only, screen tests).
+            if (UnderTest && k.Kind == KeyKind.Navigation && _host.Hook?.SuggestionArm.TakeMiss() is { } miss && _suggestion.Completion.Length > 0)
+                Why($"tab-missed armed={miss.Armed} prev={miss.Prev} seq={k.Seq} shown={_shown.Length}/{_suggestion.Completion.Length}", null);
             Hide();
             return;
         }
-        // 7.5: every key hides the suggestion; a fresh one is predicted from the new caret position, so it is never
-        // drawn at a stale place.
+        // 7.5: a key that doesn't match hides the suggestion; a fresh one is predicted from the new caret position, so it
+        // is never drawn at a stale place. D219: one that does match keeps the rest, and Tab still takes it.
+        if (k.Kind == KeyKind.Char && KeepsRest(k))
+        {
+            StartPredict(k.Seq, k.Char);
+            return;
+        }
         Hide();
         // D158 (user: "if I backspace whilst typing a word … no more suggestions are given"): after a Backspace the
         // suggestion comes back for what is left, once the field shows the deletion (it ends as the typed record does).
         char key = k.Kind == KeyKind.Backspace ? _host.TypedTail ?? '\0' : k.Char;
         if (key == '\0') return;   // the field is empty now: nothing to complete
         StartPredict(k.Seq, key);
+    }
+
+    /// <summary>
+    /// D219 (the human typist, sandbox, a plain text box: "Chee" with "rs" shown, then "r", then Tab: the suggestion had
+    /// gone with the "r", so Tab went to the page and the typing went to the next field). 7.5 hides the suggestion only on
+    /// a key that doesn't match it: the letter it offered next keeps the rest on screen, moved on by one letter, and arms
+    /// Tab at this key, until a fresh prediction replaces it.
+    /// </summary>
+    private bool KeepsRest(KeyInput k)
+    {
+        string shown = _shown;
+        if (shown.Length < 2 || shown[0] != k.Char || !Core.Learning.Tunables.SuggestKeepOnMatch.On || _host.Hook is not { } hook) return false;
+        string rest = shown[1..];
+        _shown = rest;
+        hook.SuggestionArm.ArmAt(k.Seq);   // a later key makes it stale, as always (7.4)
+        _ui.BeginInvoke(() =>
+        {
+            if (_shown != rest) return;   // a fresh one came first
+            if (_suggestion.Advance(rest)) { Why("kept", null); return; }
+            Hide();
+        });
+        return true;
     }
 
     private void StartPredict(long seq, char key)
@@ -138,9 +168,9 @@ public sealed class OverlayController
     private void Hide()
     {
         _host.Hook?.SuggestionArm.Disarm();
-        if (_shown.Length == 0) return;
+        if (_shown.Length == 0) { if (_suggestion.Completion.Length > 0) Why("hide-unknown", null); return; }
         _shown = "";
-        _ui.BeginInvoke(_suggestion.HideSuggestion);
+        _ui.BeginInvoke(() => { _suggestion.HideSuggestion(); Why("hidden", null); });
     }
 
     private void OnAccepted()

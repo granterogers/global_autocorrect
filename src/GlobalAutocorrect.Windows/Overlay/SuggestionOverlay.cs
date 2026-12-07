@@ -43,7 +43,34 @@ public sealed class SuggestionOverlay : OverlayWindow
         _text.FontSize = FontSizeFor(h * PixelsToDipsSafe(), family.LineSpacing, caretIsFontHeight, fontSizePt * 96 / 72);
         _text.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double width = (_text.DesiredSize.Width + 8) / PixelsToDipsSafe();
-        PlaceAt(caret.X + Math.Max(caret.W, 1) + 1, caret.Y, width, h);
+        _x = caret.X + Math.Max(caret.W, 1) + 1;
+        _y = caret.Y;
+        _h = h;
+        PlaceAt(_x, _y, width, h);
+    }
+
+    private double _x, _y, _h;
+
+    /// <summary>
+    /// D219 (7.5): the user typed the suggestion's next letter: the rest stays where it was drawn, moved on by that letter's
+    /// width, as the field's own letter now stands in its place. False if <paramref name="rest"/> isn't what is left.
+    /// </summary>
+    public bool Advance(string rest)
+    {
+        if (Completion.Length <= rest.Length || !Completion.EndsWith(rest, StringComparison.Ordinal) || rest.Length == 0) return false;
+        double whole = TextWidth(Completion), left = TextWidth(rest);
+        Completion = rest;
+        _text.Text = rest;
+        _x += (whole - left) / PixelsToDipsSafe();
+        PlaceAt(_x, _y, (left + 8) / PixelsToDipsSafe(), _h);
+        return true;
+    }
+
+    private double TextWidth(string s)
+    {
+        var t = new TextBlock { Text = s, FontFamily = _text.FontFamily, FontSize = _text.FontSize };
+        t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return t.DesiredSize.Width;
     }
 
     /// <summary>
