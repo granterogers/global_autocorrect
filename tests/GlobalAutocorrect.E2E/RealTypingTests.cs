@@ -376,6 +376,7 @@ public sealed class RealTypingTests
         string windows;
         lock (watch.Windows) windows = string.Join(", ", watch.Windows);
         Report(run, score, desyncs, verifyFails, idleCpu, typingCpu, watch.PeakPrivateMb, watch.FocusTaken, windows);
+        SaveDiagnostics(app, run);   // D221
         if (Human)
         {
             // D219: what the typist did with the suggestions, and the longest any of their keys waited behind the app.
@@ -507,6 +508,22 @@ public sealed class RealTypingTests
             }
             catch (Exception e) when ((e is IOException || e is JsonException) && attempt < 10) { Thread.Sleep(100); }
         }
+    }
+
+    /// <summary>D221: the app's diagnostics log (reason codes and counts, never text: 8.6) beside the run's results, whole.</summary>
+    private static void SaveDiagnostics(AppUnderTest app, string run)
+    {
+        try
+        {
+            string log = Path.Combine(app.DataDir, "diagnostics.log");
+            if (!File.Exists(log)) return;
+            string dir = Path.Combine(Desk.Repo, "artifacts", "realtyping");
+            Directory.CreateDirectory(dir);
+            using var src = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var dst = File.Create(Path.Combine(dir, $"{run}-diagnostics.log"));
+            src.CopyTo(dst);
+        }
+        catch (IOException) { /* a report only */ }
     }
 
     private static string VerifyFailures(AppUnderTest app)

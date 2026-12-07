@@ -117,6 +117,7 @@ Switches are 1 (on) or 0 (off).
 | `Apps.Ia2Reader` | 1 | 0–1 | D199: LibreOffice and other IAccessible2 apps are read through IAccessible2 (they give UI Automation no text) |
 | `Suggest.ShownWaitMs` | 800 | 0–3000 | D216: after Tab types a completion, the engine waits up to this long for the field to show it before checking or fixing anything (Intercom's heavy page was still taking its letters) |
 | `Suggest.KeepOnMatch` | 1 | 0–1 | D219 (7.5): a typed letter that matches the suggestion's next one keeps the rest on screen, and Tab still takes it (it hid, and Tab went to the page) |
+| `Suggest.EscapeOnlyHides` | 1 | 0–1 | D221 (7.5): Escape while a suggestion shows only hides it and never reaches the app (Lexical's editors lose the focus on Escape: the user's typing went nowhere) |
 | `Suggest.MarkTakesSpace` | 1 | 0–1 | D216: a full stop, comma or other mark typed straight after a Tab completion goes where the completion's space is ("questions ." became "questions.") |
 | `Read.BreakSelectionIsCaret` | 1 | 0–1 | D215: a selection holding no text, or only a line break, is the caret at its end: Chromium reports the caret that way at a paragraph's edge in TipTap/ProseMirror (Intercom), and the caret was taken as unknown |
 | `Place.TailWithoutLastBreak` | 0 | 0–1 | D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely |

@@ -35,6 +35,7 @@ public sealed class KeyboardHook : IKeyMonitor, IDisposable
     private int _lastCallbackTick = InputClock;
     private static int InputClock => unchecked((int)GetTickCount());
     private volatile bool _swallowTabUp;
+    private volatile bool _swallowEscapeUp;   // D221
 
     public InputArm SuggestionArm { get; } = new();
     public ChannelReader<RawInput> Events => _channel.Reader;
@@ -133,6 +134,7 @@ public sealed class KeyboardHook : IKeyMonitor, IDisposable
         if (!down)
         {
             if (k.vkCode == VK_TAB && _swallowTabUp) { _swallowTabUp = false; return 1; }
+            if (k.vkCode == VK_ESCAPE && _swallowEscapeUp) { _swallowEscapeUp = false; return 1; }
             // Key-ups don't change text and don't count in the sequence; the translator needs them for modifier state.
             _channel.Writer.TryWrite(new RawInput(RawKind.Key, k.vkCode, k.scanCode, k.flags, false, injected, Interlocked.Read(ref _seq), at));
             return Pass(nCode, wParam, lParam, k, injected, down: false);
@@ -147,6 +149,15 @@ public sealed class KeyboardHook : IKeyMonitor, IDisposable
             {
                 _swallowTabUp = true;
                 Enqueue(RawKind.AcceptSuggestion, k, true, false, at);
+                return 1;
+            }
+            // D221 (GitHub's human typist: in Lexical, an Escape to dismiss the suggestion took the focus out of the editor,
+            // and every key after it went nowhere): while the suggestion shows, with nothing since, Escape is for it alone.
+            // It still goes to the engine as a key (the suggestion hides), but never to the app.
+            if (k.vkCode == VK_ESCAPE && !ctrl && !alt && !win && !shift && Core.Learning.Tunables.SuggestEscapeOnlyHides.On && SuggestionArm.TryConsumeFor(prev))
+            {
+                _swallowEscapeUp = true;
+                Enqueue(RawKind.Key, k, true, false, at);
                 return 1;
             }
 

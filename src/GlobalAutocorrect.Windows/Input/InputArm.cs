@@ -21,6 +21,10 @@ public sealed class InputArm
         return false;
     }
 
+    /// <summary>D221: like <see cref="TryConsume"/>, but a key that isn't Tab: not recorded as a missed Tab.</summary>
+    public bool TryConsumeFor(long previousSeq) =>
+        previousSeq >= 0 && Interlocked.CompareExchange(ref _armedAtSeq, -1, previousSeq) == previousSeq;
+
     private long _missArmed = -2, _missPrev = -2;
 
     /// <summary>D219: the last Tab that wasn't taken: where the arm was (-1: not armed) and the key before the Tab. Numbers

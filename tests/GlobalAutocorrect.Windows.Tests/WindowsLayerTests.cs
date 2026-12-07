@@ -381,6 +381,18 @@ public sealed class WindowsLayerTests
         Assert.False(arm.TryConsume(7));
     }
 
+    [Fact]
+    public void R7_5_D221_EscapeTakesTheArmWithoutCountingAsAMissedTab()
+    {
+        var arm = new InputArm();
+        arm.ArmAt(41);
+        Assert.False(arm.TryConsumeFor(42));   // something came first: Escape goes to the app as ever
+        Assert.Null(arm.TakeMiss());           // and it isn't logged as a Tab
+        arm.ArmAt(41);
+        Assert.True(arm.TryConsumeFor(41));    // the suggestion shows: Escape is its alone
+        Assert.False(arm.TryConsume(41));      // and the Tab after it takes nothing
+    }
+
     // ---- Overlay (10.3.d, 7.6) ------------------------------------------------------------------------------
 
     [DllImport("user32.dll")] private static extern int GetWindowLongW(nint h, int i);
