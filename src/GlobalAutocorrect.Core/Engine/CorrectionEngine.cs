@@ -500,14 +500,15 @@ public sealed class CorrectionEngine
     /// <summary>The instant fix for a finished word (4.3, D92), with a sentence start's capital (D141), or null.</summary>
     /// <summary>
     /// D220: the instant fix for <paramref name="fw"/> in <paramref name="lang"/>: English, Spanish, or none for another
-    /// language. Remembered Spanish alone is weak evidence: a word the Spanish layer can't fix gets the English one's answer
-    /// (a word that is Spanish is still kept from it by <see cref="RawFix"/>).
+    /// language. Remembered Spanish alone is too weak for an instant fix in either language: the word goes to the AI, which
+    /// sees its sentence (stress run 102: "Oliiver," after a Spanish message stayed as typed; "aor", meant "or", on an English
+    /// line after a mixed one became Spanish "por").
     /// </summary>
     private string? WordFixFor(FinishedWord fw, string? lang) => lang switch
     {
         null => InstantFixFor(fw, _instant),
         "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On =>
-            InstantFixFor(fw, _instantEs) ?? (OnlyRemembered(fw) ? InstantFixFor(fw, _instant) : null),
+            OnlyRemembered(fw) ? null : InstantFixFor(fw, _instantEs),
         _ => null,
     };
 
@@ -551,7 +552,7 @@ public sealed class CorrectionEngine
         _aheadFix = Session.WordAtEnd() is { } fw && LanguageAt(fw) switch
         {
             null => RawFix(fw, _instant),
-            "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => RawFix(fw, _instantEs) ?? (OnlyRemembered(fw) ? RawFix(fw, _instant) : null),
+            "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => OnlyRemembered(fw) ? null : RawFix(fw, _instantEs),
             _ => null,
         } is not null;
         return _aheadFix;
