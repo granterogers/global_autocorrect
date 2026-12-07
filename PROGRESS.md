@@ -274,3 +274,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D221 (7.5, 7.4):** Escape while a suggestion shows only hides it (`Suggest.EscapeOnlyHides`): Lexical blurred on it and the rest of the message was lost. Found by the human typist on GitHub; 1 test.
 - **D222 (4.6, 7.1):** while Enter is held for an instant fix, only instant fixes are written (`Enter.InstantOnlyWhileHeld`): an AI write held CKEditor's Enter 1.6 s. 2 tests.
 - **D223 (7.4, 7.5):** the suggestion overlay arms and notes what it shows before drawing, so a key in the gap can't leave a drawn suggestion with Tab armed for the key before (the rare Tab escape: TinyMCE lost the rest of a line).
+- **D224 (4.6, 7.1):** a held Enter waits only for the last word's instant fix (`Enter.HoldForLastWordOnly`): CKEditor held it 1.6 s for a fix 45 characters back. 1 test.

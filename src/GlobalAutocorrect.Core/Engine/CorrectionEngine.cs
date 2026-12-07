@@ -577,6 +577,26 @@ public sealed class CorrectionEngine
 
     public bool InstantFixPending => !Paused && Target is not null && _gate.Has(Layer.Instant);
 
+    /// <summary>
+    /// D224 (human typist, CKEditor: Enter held 1.6 s for an instant fix 45 characters back): what a held Enter waits
+    /// for is the fix of the last word (and its punctuation); a fix further back lands as well after Enter, on its own
+    /// line. With <c>Enter.HoldForLastWordOnly</c> off, any instant fix.
+    /// </summary>
+    public bool InstantFixPendingAtEnd
+    {
+        get
+        {
+            if (Paused || Target is null) return false;
+            if (!Learning.Tunables.EnterHoldForLastWordOnly.On) return _gate.Has(Layer.Instant);
+            string typed = Session.Typed;
+            int end = typed.Length;
+            while (end > 0 && char.IsWhiteSpace(typed[end - 1])) end--;
+            int from = end;
+            while (from > 0 && !char.IsWhiteSpace(typed[from - 1])) from--;
+            return _gate.HasFrom(Layer.Instant, from);
+        }
+    }
+
     public bool LineFixesPending => !Paused && Target is not null && ((_ai is not null && _o.AiEnabled && (_ai.InFlight || _ai.RetryPending)) || _gate.Count > 0);
 
     // D154: just after Enter, one look at the field: empty means it sent the message (a chat box).

@@ -75,6 +75,9 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
 
     /// <summary>D156: a fix of this layer is waiting to be written.</summary>
     public bool Has(Layer layer) => _queue.Any(w => w.Layer == layer);
+
+    /// <summary>D224: a write of this layer that reaches past <paramref name="from"/> (the typed record's last word).</summary>
+    public bool HasFrom(Layer layer, int from) => _queue.Any(w => w.Layer == layer && w.End > from);
     public bool IsDesynced(string targetId) => _desynced.TryGetValue(targetId, out long g) && g == session.Generation;
 
     private readonly Dictionary<string, List<long>> _verifyFailures = new(StringComparer.Ordinal);

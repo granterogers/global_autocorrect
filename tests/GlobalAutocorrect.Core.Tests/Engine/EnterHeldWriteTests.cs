@@ -32,4 +32,18 @@ public sealed class EnterHeldWriteTests
         h.Wait(500);
         Assert.Equal("I saw the report. ", h.Text);
     }
+
+    [Fact]
+    public void R4_6_D224_AHeldEnterWaitsOnlyForTheLastWordsFix()
+    {
+        var h = new Harness();
+        // Typed fast with no pause, so the fix of "teh" is decided but not yet written.
+        void Keys(string s) { foreach (char c in s) { h.Clock.Advance(30); h.Engine.OnInput(h.Ed.TypeChar(c)); } }
+        Keys("I saw teh report and then went home");
+        Assert.True(h.Engine.InstantFixPending);
+        Assert.False(h.Engine.InstantFixPendingAtEnd);   // far back: Enter needn't wait for it
+        Keys(" bookk");
+        h.Engine.FinishWordForEnter();
+        Assert.True(h.Engine.InstantFixPendingAtEnd);    // the last word's own fix: Enter waits
+    }
 }

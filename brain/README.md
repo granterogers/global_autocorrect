@@ -19,6 +19,7 @@ Switches are 1 (on) or 0 (off).
 | `Enter.SendsAfter` | 1.5 | 1–5 | D154: sends seen (fading) before a field counts as sending on Enter |
 | `Enter.InstantHoldMs` | 400 | 0–1500 | D156: in any field, Enter waits this long at most for the instant fix of the word just finished (0 = off) |
 | `Enter.InstantOnlyWhileHeld` | 1 | 0–1 | D222: while Enter is held for an instant fix, only instant fixes are written (an AI write far back had held Enter past its budget in CKEditor) |
+| `Enter.HoldForLastWordOnly` | 1 | 0–1 | D224: a held Enter waits only for the instant fix of the last word, not for one further back (CKEditor: Enter held 1.6 s for a fix 45 characters back) |
 | `Enter.GapMs` | 60 | 0–300 | D161: after a held Enter is let go, the keys typed after it follow this much later (an editor handles Enter a moment late) |
 | `Enter.SendCheckMs` | 300 | 100–1500 | D154: how long after Enter the field is looked at |
 
