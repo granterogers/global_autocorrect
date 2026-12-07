@@ -28,6 +28,7 @@ public sealed class TrayController : IDisposable
     private Wpf.Ui.Controls.MenuItem? _pauseItem;
     private Window? _menuOwner;
     private bool _disposed;
+    private readonly PauseToast _toast = new();
 
     /// <param name="iconDir">Folder holding tray-active.ico and tray-paused.ico (assets/icons next to the exe).</param>
     public TrayController(AppHost host, string iconDir)
@@ -57,7 +58,16 @@ public sealed class TrayController : IDisposable
 
         _host.StateChanged += OnStateChanged;
         _host.Notice += OnNotice;
+        _host.PausedByShortcut += OnPausedByShortcut;
     }
+
+    /// <summary>D227: the pop-up for the pause shortcut (a switch and its time in the brain).</summary>
+    private void OnPausedByShortcut(bool paused) => _dispatcher.BeginInvoke(() =>
+    {
+        if (_disposed || !Core.Learning.Tunables.PauseToast.On) return;
+        try { _toast.Show(paused, _host.Settings.PauseShortcut, Core.Learning.Tunables.PauseToastMs.Int); }
+        catch (Exception) { /* a pop-up must never take the tray down */ }
+    });
 
     private void RaiseOpenSettings() => OpenSettingsRequested?.Invoke();
 
@@ -155,6 +165,8 @@ public sealed class TrayController : IDisposable
         _disposed = true;
         _host.StateChanged -= OnStateChanged;
         _host.Notice -= OnNotice;
+        _host.PausedByShortcut -= OnPausedByShortcut;
+        _toast.Close();
         if (_menu is not null) _menu.IsOpen = false;
         _icon.Dispose();
         _menuOwner?.Close();

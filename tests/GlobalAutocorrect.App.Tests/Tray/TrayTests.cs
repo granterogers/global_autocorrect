@@ -53,4 +53,17 @@ public class TrayTests
         Assert.Equal("Global Autocorrect \u2014 on", TrayController.TooltipFor(false));
         Assert.Equal("Global Autocorrect \u2014 paused", TrayController.TooltipFor(true));
     }
+
+    [Fact]
+    public void R8_2_D227_PausePopUpSaysWhichKeysResume()
+    {
+        var paused = PauseToast.Text(true, "Ctrl+Alt+P");
+        Assert.Equal("Corrections paused", paused.Title);
+        Assert.Equal(["Ctrl", "Alt", "P"], paused.Keys);
+        Assert.Equal("to resume", paused.After);
+        var on = PauseToast.Text(false, "Ctrl + Shift + F12");
+        Assert.Equal("Corrections on", on.Title);
+        Assert.Equal(["Ctrl", "Shift", "F12"], on.Keys);
+        Assert.Equal("to pause", on.After);
+    }
 }

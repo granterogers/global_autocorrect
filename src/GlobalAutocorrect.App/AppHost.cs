@@ -198,6 +198,8 @@ public sealed class AppHost : IAsyncDisposable
     public event Action? StateChanged;
     /// <summary>A shortcut was pressed but couldn't act (e.g. undo in another field, D9). Plain-language message.</summary>
     public event Action<string>? Notice;
+    /// <summary>D227: the pause shortcut was pressed; true when correction is now paused. Raised on the UI thread.</summary>
+    public event Action<bool>? PausedByShortcut;
 
     /// <summary>Shows a tray notification (D58: an update is available).</summary>
     public void ShowNotice(string message) => Notice?.Invoke(message);
@@ -520,8 +522,9 @@ public sealed class AppHost : IAsyncDisposable
         // hotkey thread would wait on itself (found by the audit).
         if (name == "pause")
         {
-            if (_ui is not null) _ui.Post(_ => SetPaused(!Settings.Paused), null);   // 8.2
-            else SetPaused(!Settings.Paused);
+            void Toggle() { SetPaused(!Settings.Paused); PausedByShortcut?.Invoke(Settings.Paused); }   // D227: the pop-up
+            if (_ui is not null) _ui.Post(_ => Toggle(), null);   // 8.2
+            else Toggle();
         }
         else if (name == "report")
         {
