@@ -358,7 +358,13 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
     {
         string sentence = LanguageGuess.SentenceAt(p.Context, e.Start);
         string? lang = LanguageGuess.Language(sentence, SpanishSpeller, EnglishSpeller);
-        return p.Language == "es" ? lang == "es" || (lang is null && LanguageGuess.EnglishWords(sentence) == 0) : lang is null;
+        if (p.Language != "es") return lang is null;
+        if (!(lang == "es" || (lang is null && LanguageGuess.EnglishWords(sentence) == 0))) return false;
+        // The Spanish rules know English words too (names, "email"), but only to fix a word that is no word at all:
+        // a Spanish word never becomes an English one ("Oye" → "One").
+        return SpanishSpeller is not { } es || !e.OriginalWords.Any(w => Bare(w) is { Length: > 0 } b && es.IsValid(b))
+            || e.NewWords.All(w => Bare(w) is not { Length: > 0 } b || es.IsValid(b));
+        static string Bare(string w) => w.Trim().Trim('.', ',', ';', ':', '!', '?', '¿', '¡', '"', '\'', '(', ')');
     }
 
     /// <summary>

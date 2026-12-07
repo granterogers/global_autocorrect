@@ -108,7 +108,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: windows-latest
-    timeout-minutes: 90   # D219: the human typist (Tab, read-back, pauses) is slower than the old one
+    timeout-minutes: 100   # D219: the human typist (Tab, read-back, pauses) is slower than the old one
     defaults:
       run:
         shell: pwsh
@@ -253,7 +253,7 @@ jobs:
       # At medium integrity, as on the user's PC: the runner account is an administrator with UAC off, and the app
       # refuses to run elevated (10.8). See .github/scripts/Start-MediumIntegrity.ps1.
       - name: Test (E2E)
-        timeout-minutes: 75   # D219
+        timeout-minutes: 85   # D219
         env:
           GA_E2E: '1'
           GA_PROBE: ${{ inputs.probe && '1' || '' }}
@@ -271,7 +271,8 @@ jobs:
         run: |
           # D195: a new set of generated messages for this slot, so every stress run types text never typed before.
           if ($env:GA_RT_SHAPES -eq '1') { dotnet run --project tools/GlobalAutocorrect.DataGen -c Release -- shapes --tuning data/eval/tuning.jsonl --out data/eval/shapes.jsonl --seed $env:GA_RT_SHAPES_SEED --count 300 }
-          pwsh -NoProfile -File .github/scripts/Start-MediumIntegrity.ps1 -TimeoutMinutes 30 `
+          # D219: the human typist runs past 30 minutes (exit 124 at 30)
+          pwsh -NoProfile -File .github/scripts/Start-MediumIntegrity.ps1 -TimeoutMinutes 80 `
             -CommandLine "`"$((Get-Command pwsh).Source)`" -NoProfile -File .github/scripts/e2e-tests.ps1"
           $code = $LASTEXITCODE
           Get-Content artifacts/e2e-output.txt -ErrorAction SilentlyContinue

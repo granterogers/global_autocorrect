@@ -186,7 +186,8 @@ public sealed class CorrectionEngine
                 IsObviousNonWord = _o.RevisitAfterMs <= 0 ? null : w => !deps.Speller.IsValid(w) && !deps.IsPersonalWord(w)
                     && !(deps.Suggester.Lookup(w.ToLowerInvariant(), 1) is [{ Distance: 0 }]),
                 // D220: Spanish sent as Spanish, with rules that know Spanish words; the field's language as remembered.
-                SpanishRules = deps.SpanishSpeller is { } esRules ? new EditRules(_o.Rules, esRules, deps.IsPersonalWord) : null,
+                // A Spanish message holds names and English words too ("Oliver", "email"): either dictionary will do there.
+                SpanishRules = deps.SpanishSpeller is { } esRules ? new EditRules(_o.Rules, new EitherSpeller(esRules, deps.Speller), deps.IsPersonalWord) : null,
                 SpanishSpeller = deps.SpanishSpeller,
                 EnglishSpeller = deps.SpanishSpeller is null ? null : deps.Speller,
                 Remembered = Remembered,
@@ -345,6 +346,19 @@ public sealed class CorrectionEngine
         return Text.LanguageGuess.EnglishWords(sentence) == 0 ? Remembered() : null;
     }
 
+    /// <summary>
+    /// D220 (stress run 102: "Oliiver," alone on an English email's greeting line, typed after a Spanish message in the same
+    /// box, stayed as typed in every editor): the language at <paramref name="word"/> comes only from what the field
+    /// remembers, its own paragraph and sentence saying nothing.
+    /// </summary>
+    private bool OnlyRemembered(FinishedWord word)
+    {
+        var es = _d.SpanishSpeller;
+        var en = es is null ? null : _d.Speller;
+        return Text.LanguageGuess.Language(CurrentParagraph(), es, en) is null
+            && Text.LanguageGuess.Language(Text.LanguageGuess.SentenceAt(Session.Typed, word.Start), es, en) is null;
+    }
+
     // D220: the language each field was last written in (by the field's id; "" when it isn't known), and when.
     private readonly Dictionary<string, (string Lang, long AtMs)> _languages = new(StringComparer.Ordinal);
     private string _fieldId = "";
@@ -484,11 +498,16 @@ public sealed class CorrectionEngine
 
     /// <summary>D154: an AI answer, a retry or a fix is still on its way for what has been typed.</summary>
     /// <summary>The instant fix for a finished word (4.3, D92), with a sentence start's capital (D141), or null.</summary>
-    /// <summary>D220: the instant fix for <paramref name="fw"/> in <paramref name="lang"/>: English, Spanish, or none for another language.</summary>
+    /// <summary>
+    /// D220: the instant fix for <paramref name="fw"/> in <paramref name="lang"/>: English, Spanish, or none for another
+    /// language. Remembered Spanish alone is weak evidence: a word the Spanish layer can't fix gets the English one's answer
+    /// (a word that is Spanish is still kept from it by <see cref="RawFix"/>).
+    /// </summary>
     private string? WordFixFor(FinishedWord fw, string? lang) => lang switch
     {
         null => InstantFixFor(fw, _instant),
-        "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => InstantFixFor(fw, _instantEs),
+        "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On =>
+            InstantFixFor(fw, _instantEs) ?? (OnlyRemembered(fw) ? InstantFixFor(fw, _instant) : null),
         _ => null,
     };
 
@@ -532,7 +551,7 @@ public sealed class CorrectionEngine
         _aheadFix = Session.WordAtEnd() is { } fw && LanguageAt(fw) switch
         {
             null => RawFix(fw, _instant),
-            "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => RawFix(fw, _instantEs),
+            "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => RawFix(fw, _instantEs) ?? (OnlyRemembered(fw) ? RawFix(fw, _instant) : null),
             _ => null,
         } is not null;
         return _aheadFix;

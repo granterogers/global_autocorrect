@@ -173,6 +173,19 @@ public sealed class SpanishTests
     }
 
     [Fact]
+    public void R1_9_D220_AnEnglishEmailAfterASpanishMessageInTheSameBoxIsEnglish()
+    {
+        // Stress run 102 (made-up text, from the generated set): "Oliiver," alone on the greeting line stayed as typed in
+        // every editor: the box remembered Spanish, and neither the Spanish layer nor the Spanish rules knew "Oliver".
+        var fixes = new Dictionary<string, string> { ["porqeu"] = "porque", ["Oliiver,"] = "Oliver,", ["ov"] = "of" };
+        string Oracle(string t) => string.Join("\n", t.Split('\n').Select(line => string.Join(' ', line.Split(' ').Select(w => fixes.GetValueOrDefault(w, w)))));
+        var h = new Harness(model: Oracle, latencyMs: 80, suggester: SpanishAssets.English, spanish: true, options: new Core.Engine.EngineOptions());
+        h.Type("Hola Marta, te escribo porqeu no pude llamarte ayer.\n\nOliiver,\n\nWhich ov you left a sandwich in the fridge? ");
+        h.Wait(6000);
+        Assert.Equal("Hola Marta, te escribo porque no pude llamarte ayer.\n\nOliver,\n\nWhich of you left a sandwich in the fridge?", h.Text.TrimEnd());
+    }
+
+    [Fact]
     public void R1_9_D220_TheBrainCanCarryASpanishPrompt()
     {
         string prompt = """{"system":"Corrige errores de escritura en español sin traducir nunca el texto.","examples":[{"role":"user","content":"hola"},{"role":"assistant","content":"Hola"}]}""";
