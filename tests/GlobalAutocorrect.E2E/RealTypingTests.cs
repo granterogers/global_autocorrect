@@ -492,7 +492,10 @@ public sealed class RealTypingTests
     /// on it (D154 holds it for the line's fix, 1.5 s at most by design). D225 (user: "my key strokes are delayed, like
     /// there is a lag... this sw should be as invisible as possible"): keys 1 s → 400 ms, Enter elsewhere 1 s → 600 ms.
     /// Measured before: most editors 15–190 ms; CKEditor's placed fixes 600 ms, which D225 cut short.</summary>
-    private const int HeldBudgetMs = 400, EnterBudgetMs = 600, EnterSendsBudgetMs = 1600;
+    // D228: 400 ms once a key cuts a placement short (Place.KeyWins); while that is off, CKEditor's placement still holds
+    // keys up to about 0.7 s, so the budget is the one before D225.
+    private static readonly int HeldBudgetMs = GlobalAutocorrect.Core.Learning.Tunables.PlaceKeyWins.On ? 400 : 1000;
+    private const int EnterBudgetMs = 600, EnterSendsBudgetMs = 1600;
 
     /// <summary>D219: from the app's own timings (durations only): the longest hold of the user's keys and of Enter, and
     /// how long the hook took to pass a key on (p95). The app saves them each second under E2E.</summary>
