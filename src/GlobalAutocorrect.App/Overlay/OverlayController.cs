@@ -155,10 +155,20 @@ public sealed class OverlayController
         _ui.BeginInvoke(() =>
         {
             if (hook.LatestKeySeq != seq) { Why("stale-at-show", null); return; }   // something happened in between
-            _suggestion.ShowAt(completion, caret, fontName, caretIsFontHeight, fontSizePt);
-            Why($"drawn h={caret.H:F0}", null);
+            // D223 (human typist, TinyMCE: "boo" with "ok" drawn, Tab went to the page and the rest of the line was lost):
+            // a key came between the check above and _shown being set, so it found nothing shown, didn't hide it, and Tab
+            // was armed for the key before. Now: claim it first, check again, and only then draw. A key from here on
+            // finds it shown and hides or moves it on (its hide runs after this, on this thread).
             _shown = completion;
             hook.SuggestionArm.ArmAt(seq);   // Tab now means "accept", until anything else happens
+            if (hook.LatestKeySeq != seq)
+            {
+                if (_shown == completion) { _shown = ""; hook.SuggestionArm.Disarm(); }
+                Why("stale-at-show", null);
+                return;
+            }
+            _suggestion.ShowAt(completion, caret, fontName, caretIsFontHeight, fontSizePt);
+            Why($"drawn h={caret.H:F0}", null);
             // D165: counted per program, numbers only, so the brain can learn how often a suggestion is worth showing.
             _shownApp = app ?? ""; _shownIsNext = nextWord;
             _host.Health.SuggestionShown(_shownApp, nextWord);

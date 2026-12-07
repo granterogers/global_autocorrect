@@ -29,6 +29,7 @@ public sealed class EngineLoop : IDisposable
     public EngineLoop(CorrectionEngine engine, KeyboardHook hook)
     {
         _engine = engine;
+        _engine.OnlyInstantNow = InstantHeld;   // D222
         _hook = hook;
         _undo = new DeferredUndo(() => hook.ModifiersDown, () => Environment.TickCount64);
         _thread = new Thread(Run) { IsBackground = true, Name = "GA engine" };
@@ -40,6 +41,7 @@ public sealed class EngineLoop : IDisposable
     public void Replace(CorrectionEngine engine) => Post(_ =>
     {
         engine.SetTarget(_engine.Target);   // the new engine's paused state comes from the settings it was built with
+        engine.OnlyInstantNow = InstantHeld;   // D222
         _engine = engine;
     });
 
@@ -90,6 +92,9 @@ public sealed class EngineLoop : IDisposable
     /// and Enter goes as soon as nothing is left on its way (EnterGate's own timer lets it go after 1.5 s regardless).
     /// </summary>
     private bool _chatHold;
+
+    /// <summary>D222: Enter is held for an instant fix only (not a chat line check): no AI write may go meanwhile.</summary>
+    private bool InstantHeld() => EnterGate.Holding && !_chatHold;
 
     private void StepEnterGate()
     {

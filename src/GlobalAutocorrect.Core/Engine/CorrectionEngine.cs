@@ -572,6 +572,9 @@ public sealed class CorrectionEngine
     }
 
     /// <summary>D156: an instant fix (the word just finished) is waiting to be written.</summary>
+    /// <summary>D222: set by the input loop; true while Enter is held for an instant fix (no AI write may go then).</summary>
+    public Func<bool>? OnlyInstantNow { get => _gate.OnlyInstantNow; set => _gate.OnlyInstantNow = value; }
+
     public bool InstantFixPending => !Paused && Target is not null && _gate.Has(Layer.Instant);
 
     public bool LineFixesPending => !Paused && Target is not null && ((_ai is not null && _o.AiEnabled && (_ai.InFlight || _ai.RetryPending)) || _gate.Count > 0);

@@ -112,6 +112,9 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
     /// <summary>D212: (words before, words after, typed text before the words, generation) is a fix made here recently and taken back.</summary>
     public Func<string, string, string, long, bool>? RepeatOfRecentFix { get; set; }
 
+    /// <summary>D222: true while Enter is held for an instant fix: only Instant-layer writes may go then.</summary>
+    public Func<bool>? OnlyInstantNow { get; set; }
+
     /// <summary>D212: the typed text before the word that <paramref name="at"/> is in.</summary>
     private static string TextBeforeWord(string typed, int at)
     {
@@ -229,6 +232,7 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
         foreach (var w in _queue.OrderByDescending(w => w.Start).ToArray())
         {
             if (!Ready(w, now)) { w.Waiting = "no-gap"; continue; }
+            if (w.Layer != Layer.Instant && Learning.Tunables.EnterInstantOnlyWhileHeld.On && OnlyInstantNow?.Invoke() == true) { w.Waiting = "enter-held"; continue; }
             if (!QuietEnough(w, target.AppName, now)) { w.Waiting = "no-pause"; continue; }
             return Execute(w, target);
         }
