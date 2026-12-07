@@ -726,6 +726,8 @@ public sealed class RealTypingTests
     private static int TripUp(Eyes eyes, Func<string> read, (string Noisy, string Clean) line, int spaceAt, bool firstLine, Random trips, Random rnd)
     {
         int roll = trips.Next(40);
+        // D228: the D226 trip-ups (click, Ctrl+Z, paste, select-all) are Stress v2.0's (GA_RT_CHAOS=1), not the release gate's.
+        if (roll is >= 2 and <= 5 && !Chaos) return spaceAt;
         int start = line.Noisy.LastIndexOf(' ', Math.Max(0, spaceAt - 1)) + 1;
         if (start >= spaceAt) return spaceAt;
         string word = line.Noisy[start..spaceAt];
@@ -773,7 +775,7 @@ public sealed class RealTypingTests
             Thread.Sleep(trips.Next(300, 600));
             string redone = Steady(read);
             if (redone == before) { eyes.Redone++; return spaceAt; }
-            // No redo here: what went from the end is typed again; anything else (a fix undone) is left as the user chose.
+            // No redo here: what went from the end is typed again.
             string now = redone;
             if (before.StartsWith(now, StringComparison.Ordinal) && before.Length - now.Length <= 2000)
             {
@@ -784,6 +786,15 @@ public sealed class RealTypingTests
                     else Desk.Type(ch.ToString(), rnd.Next(40, 90));
                 }
                 eyes.Redone++;
+            }
+            else
+            {
+                // D228 (E2E: Notepad and WinForms took back words from the middle, with no redo): put the whole field back
+                // as it was, select-all and paste, so the run goes on from the text it had.
+                SetClipboard(before.Replace("\n", Environment.NewLine));
+                Press(0x11, up: false); Tap(0x41, rnd); Tap(0x56, rnd); Press(0x11, up: true);   // Ctrl+A, Ctrl+V
+                if (Desk.WaitUntil(() => Seen(read) == before, 1500)) eyes.Redone++;
+                CtrlEnd(rnd);
             }
         }
         else if (roll == 4 && spaceAt + 1 < line.Noisy.Length)

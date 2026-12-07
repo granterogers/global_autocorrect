@@ -278,3 +278,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D225 (4.6, 7.1):** the user's key wins over a placed fix (`Place.KeyWins`); lag past `Perf.LagMs` logged (numbers only); typist budgets 400 ms keys, 600 ms Enter; hook max reported.
 - **D226 (11.3):** Stress v2.0: the human typist also clicks into the text, presses Ctrl+Z (and puts it back), pastes, and selects all and retypes.
 - **D227 (8.2):** The pause shortcut shows a semi-transparent pop-up above the tray ("Corrections paused", and the keys to resume; "Corrections on" when resumed). It takes no focus or clicks and follows light/dark. Brain: `Toast.Pause`, `Toast.PauseMs`.
+- **D228 (11.3, 10.x):** E2E on D225–D227: the D226 trip-ups are Stress v2.0's only (Ctrl+Z with no redo now puts the field back whole); `Place.KeyWins` defaults off until tuned. Lag logging (D225) stays on.
