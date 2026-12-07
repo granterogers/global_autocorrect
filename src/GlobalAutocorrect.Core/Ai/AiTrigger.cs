@@ -14,7 +14,38 @@ namespace GlobalAutocorrect.Core.Ai;
 /// </summary>
 public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient llm, EditRules rules, Counters counters)
 {
-    private sealed record Pending(Task<LlmResult> Task, long RequestedAtMs, string Context, int ContextStartInTyped, long Generation, long KeySeq, long KeyAtMs);   // KeyAtMs: D64
+    private sealed record Pending(Task<LlmResult> Task, long RequestedAtMs, string Context, int ContextStartInTyped, long Generation, long KeySeq, long KeyAtMs)   // KeyAtMs: D64
+    {
+        /// <summary>D220: "en", or "es" for a Spanish request (Spanish prompt and rules).</summary>
+        public string Language { get; init; } = "en";
+    }
+
+    /// <summary>D220: the rules for a Spanish request (with the Spanish dictionary). Null: Spanish is never sent.</summary>
+    public EditRules? SpanishRules { get; init; }
+
+    /// <summary>D220: the dictionaries <see cref="LanguageGuess"/> uses as more evidence for Spanish.</summary>
+    public Instant.ISpellChecker? SpanishSpeller { get; init; }
+    public Instant.ISpellChecker? EnglishSpeller { get; init; }
+
+    /// <summary>D220: the language the field was last written in, as the engine remembers it (null: English or not known).</summary>
+    public Func<string?>? Remembered { get; init; }
+
+    /// <summary>
+    /// D220: what to send of <paramref name="ctx"/>: from where its last run of sentences in one language starts, and that
+    /// language ("en" or "es"); null when it is another language, or Spanish with Spanish correction off. Before, a context
+    /// of English and then Spanish went to the model whole, which "corrected" the Spanish towards English, and the edits
+    /// were refused or written over Spanish words.
+    /// </summary>
+    private (int From, string Language)? SendablePart(string ctx)
+    {
+        int from = Learning.Tunables.LangSentenceCheck.On ? LanguageGuess.SameLanguageTail(ctx, SpanishSpeller, EnglishSpeller) : 0;
+        string part = ctx[from..];
+        string? lang = LanguageGuess.Language(part, SpanishSpeller, EnglishSpeller);
+        // Too few words to tell ("Vale, ok."), in a field that was being written in Spanish: still Spanish.
+        if (lang is null && LanguageGuess.EnglishWords(part) == 0 && Remembered?.Invoke() is { } remembered) lang = remembered;
+        if (lang is null) return (from, "en");
+        return lang == "es" && SpanishRules is not null && Learning.Tunables.LangCorrectSpanish.On ? (from, "es") : null;
+    }
 
     private Pending? _pending;
     private int _pendingShift;   // D45: own fixes written earlier in the text since the request went out
@@ -71,12 +102,14 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         {
             var (s, e) = spans[k];
             string key = s + ":" + typed[s..e];
-            if (_revisited.Contains(key) || !HasObviousNonWord(typed[s..e]) || LanguageGuess.IsForeign(typed[s..e])) continue;   // D116
+            if (_revisited.Contains(key) || !HasObviousNonWord(typed[s..e]) || LanguageGuess.IsForeign(typed[s..e], SpanishSpeller, EnglishSpeller)) continue;   // D116, D220
             _revisited.Add(key);
             var win = target.ReadWindow();
             if (!win.CaretKnown || isDesynced(win.TargetId) || !session.MatchesField(win.Before)) return false;
             int ctxStart = k > 0 && !typed.AsSpan(spans[k - 1].Start, s - spans[k - 1].Start).Contains('\n') ? spans[k - 1].Start : s;
             string ctx = typed[ctxStart..e];
+            if (SendablePart(ctx) is not { Language: "en" } part) continue;   // D220: the sentence before in another language
+            ctxStart += part.From; ctx = ctx[part.From..];
             counters.AiRequest();
             _pendingShift = 0;
             _pending = new Pending(llm.CleanAsync(ctx, CancellationToken.None), clock.NowMs, ctx, ctxStart, session.Generation, session.LastKeySeq,
@@ -164,10 +197,12 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         if (_checkedGeneration == oldGeneration && _checked.Contains(para)) return;   // the model has seen it as it stands
         int ctxStart = paraStart + SentenceSplitter.StartOfLastSentences(para, options.ContextSentences);
         string ctx = oldTyped[Math.Max(ctxStart, paraStart)..end];
-        if (ctx.Trim().Length < 3 || LanguageGuess.IsForeign(ctx)) return;
+        if (ctx.Trim().Length < 3 || SendablePart(ctx) is not { } part) return;   // D116, D220
+        ctx = ctx[part.From..];
+        if (ctx.Trim().Length < 3) return;
         counters.AiRequest();
         _pendingShift = 0;
-        _pending = new Pending(llm.CleanAsync(ctx, CancellationToken.None), clock.NowMs, ctx, 0, oldGeneration, -1, clock.NowMs);
+        _pending = new Pending(llm.CleanAsync(ctx, part.Language, CancellationToken.None), clock.NowMs, ctx, 0, oldGeneration, -1, clock.NowMs) { Language = part.Language };
     }
 
     public void Start(TypingSession session, ITextTarget target, Func<string, bool> isDesynced)
@@ -216,12 +251,15 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         ctxStart = Math.Max(ctxStart, paraStart);
         string ctx = earlier ? before[ctxStart..end] : before[ctxStart..];
         if (ctx.Trim().Length == 0 || before.Length <= Math.Max(ctxStart, typedStart)) return;
-        if (LanguageGuess.IsForeign(ctx)) return;   // D116: another language: not sent, not corrected
+        // D116: another language: not sent, not corrected. D220: Spanish is, as Spanish; only the sentences at the end in one language.
+        if (SendablePart(ctx) is not { } part) return;
+        ctxStart += part.From; ctx = ctx[part.From..];
+        if (ctx.Trim().Length == 0) return;
 
         counters.AiRequest();
         _pendingShift = 0;
-        _pending = new Pending(llm.CleanAsync(ctx, CancellationToken.None), clock.NowMs, ctx, ctxStart - typedStart,
-            session.Generation, session.LastKeySeq, session.LastKeyAtMs);
+        _pending = new Pending(llm.CleanAsync(ctx, part.Language, CancellationToken.None), clock.NowMs, ctx, ctxStart - typedStart,
+            session.Generation, session.LastKeySeq, session.LastKeyAtMs) { Language = part.Language };
     }
 
     /// <summary>
@@ -258,10 +296,10 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
             if (LateAnswer is not null && Learning.Tunables.WriteKeepAcrossBreaks.On)
             {
                 string late = AlignToContext(p.Context, result.Text);
-                var lateVerdicts = rules.Filter(p.Context, late, WordDiff.Compute(p.Context, late));
+                var lateVerdicts = RulesFor(p).Filter(p.Context, late, WordDiff.Compute(p.Context, late));
                 // Right to left, each against the text as the model saw it, so earlier offsets stay as they were.
                 var kept = lateVerdicts.Accepted
-                    .Where(e => !LanguageGuess.IsForeign(LanguageGuess.SentenceAt(p.Context, e.Start)))
+                    .Where(e => EditInRequestLanguage(p, e))
                     .OrderByDescending(e => e.Start)
                     .Select(e => Write.WriteGate.Keep(Layer.Ai, p.Context, e.Start, e.End, e.Replacement, clock.NowMs, e.OriginalWords))
                     .OfType<Write.WriteGate.Orphan>()
@@ -272,12 +310,12 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         }
 
         string cleaned = AlignToContext(p.Context, result.Text);
-        var verdicts = rules.Filter(p.Context, cleaned, WordDiff.Compute(p.Context, cleaned));
+        var verdicts = RulesFor(p).Filter(p.Context, cleaned, WordDiff.Compute(p.Context, cleaned));
         counters.Rejected(verdicts.Verdicts.Count(v => !v.Accepted));
         var writes = new List<PendingWrite>();
         foreach (var e in verdicts.Accepted)
         {
-            if (LanguageGuess.IsForeign(LanguageGuess.SentenceAt(p.Context, e.Start))) continue;   // D116: a sentence in another language
+            if (!EditInRequestLanguage(p, e)) continue;   // D116: a sentence in another language
             int s = p.ContextStartInTyped + _pendingShift + e.Start, en = p.ContextStartInTyped + _pendingShift + e.End;
             if (s < 0) continue;   // D5: outside what the user typed this session
             writes.Add(new PendingWrite(Layer.Ai, p.Generation, s, en, p.Context[e.Start..e.End], KeepTypedCapital(p.Context, e), clock.NowMs, p.KeySeq, e.OriginalWords)
@@ -298,7 +336,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
             if (wordAt != e.Start || e.Replacement.Length == 0 || e.Replacement[0] != model[0]) return e.Replacement;
             return char.ToUpperInvariant(e.Replacement[0]) + e.Replacement[1..];
         }
-        if (Sweep is not null && rules.Settings.LenientWithNonWords)
+        if (Sweep is not null && p.Language == "en" && rules.Settings.LenientWithNonWords)   // D220: the sweep is English
         {
             foreach (var f in Sweep.Find(p.Context, verdicts.Accepted, verdicts.Verdicts.Where(v => !v.Accepted).Select(v => v.Edit).ToArray()))
             {
@@ -308,6 +346,19 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
             }
         }
         return writes;
+    }
+
+    private EditRules RulesFor(Pending p) => p.Language == "es" && SpanishRules is not null ? SpanishRules : rules;
+
+    /// <summary>
+    /// D116: an edit in a sentence of another language is dropped. D220: in a Spanish request, one in a sentence that reads
+    /// as English or a third language is.
+    /// </summary>
+    private bool EditInRequestLanguage(Pending p, TextEdit e)
+    {
+        string sentence = LanguageGuess.SentenceAt(p.Context, e.Start);
+        string? lang = LanguageGuess.Language(sentence, SpanishSpeller, EnglishSpeller);
+        return p.Language == "es" ? lang == "es" || (lang is null && LanguageGuess.EnglishWords(sentence) == 0) : lang is null;
     }
 
     /// <summary>

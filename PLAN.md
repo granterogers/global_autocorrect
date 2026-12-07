@@ -144,6 +144,8 @@ Looked up 2026-10-29. **Do not upgrade during the build.**
 | Gemma 4 E2B Q4_K_M | same repo | `gemma-4-E2B-it-Q4_K_M.gguf` sha256 `740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8` |
 | Hunspell en_GB-ise | SCOWL rel-2026.02.25 | `hunspell-en_GB-ise-2026.02.25.zip` sha256 `d6fbb91ae7824c52fb02f74d7bc2cd9092f130faec60f42326a59437fa7247a3` (github.com/en-wl/wordlist) |
 | Corpus | Leipzig `eng-uk_web-public_2018_1M` | downloads.wortschatz-leipzig.de/corpora; **CC BY 4.0**; sha256 `5973e28f0c172bac612beefc416d55da18b71a90dc5e2599ef997e6ebb478524` |
+| Hunspell es_ES (D220) | npm `dictionary-es` 4.0.0 (wooorm/dictionaries from sbosio/rla-es, v2.8) | `dictionary-es-4.0.0.tgz` sha256 `b46986527b23ff1a578d601db7f1e6dc80cc36b728fdcb6044b5212e12e202d5`; GPL-3.0 / LGPL-3.0 / MPL-1.1; `index.dic/.aff` → `assets/es_ES.dic/.aff` |
+| Corpus es (D220) | Leipzig `spa_news_2023_1M` | downloads.wortschatz-leipzig.de/corpora; **CC BY 4.0**; sha256 `6a720452204673e44e16e129c49a9815291b6664e1585763b25adcf5c1d8b25b`; `DataGen freq --lang es` → `assets/freq_es.txt` |
 
 Model download URL form: `https://huggingface.co/<repo>/resolve/<commit>/<file>`.
 

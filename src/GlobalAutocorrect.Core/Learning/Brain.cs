@@ -49,6 +49,12 @@ public sealed record BrainFile
     public BrainPrompt? Prompt { get; init; }
 
     /// <summary>
+    /// D220: the AI's instructions and examples for a sentence that reads as Spanish, replacing the built-in Spanish prompt
+    /// while set (same checks as <see cref="Prompt"/>).
+    /// </summary>
+    public BrainPrompt? PromptSpanish { get; init; }
+
+    /// <summary>
     /// D175: changes to the word lists the correction layers use (<see cref="WordLists"/>), by list name: entries added and
     /// taken out. A change goes out only after scripts/brain-eval.ps1 shows it scores at least as well (like the prompt).
     /// </summary>
@@ -158,6 +164,7 @@ public static class Brain
             Mistakes = Collect(b.Mistakes, m => m.Key.Length == 16 && m.Key.All(char.IsAsciiHexDigitLower), StringComparer.Ordinal),
             Tuning = Collect(b.Tuning, t => TryRange(t.Key, out _, out _) && double.IsFinite(t.Value), StringComparer.OrdinalIgnoreCase),
             Prompt = PromptOk(b.Prompt) ? b.Prompt : null,
+            PromptSpanish = PromptOk(b.PromptSpanish) ? b.PromptSpanish : null,   // D220
             Words = Collect(b.Words, w => WordLists.ChangeOk(w.Key, w.Value), StringComparer.OrdinalIgnoreCase),   // D175   // D111: an unusable prompt is left out, the rest kept
             Write = Collect(b.Write, w => w.Key.Length is > 0 and <= 64 && w.Value is not null && WriteModes.Contains(w.Value), StringComparer.OrdinalIgnoreCase),
             Pcs = Collect(b.Pcs, p => IsPcId(p.Key) && p.Value is not null, StringComparer.Ordinal)

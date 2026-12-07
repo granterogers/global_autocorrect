@@ -88,6 +88,11 @@ Switches are 1 (on) or 0 (off).
 | `Lang.ShortLineWords` | 5 | 0–20 | D145: a line this short with one foreign word and no English one reads as foreign |
 | `Lang.ForeignRatio` | 1.5 | 1–5 | D116: foreign words needed per English word |
 | `Lang.SentenceCheck` | 1 | 0–1 | D213: the instant layer leaves a word alone when its own sentence reads as another language, not only its line ("Ich bin heute im Büro." after English on one line: "im" became "I'm") |
+| `Lang.SpanishDictionary` | 1 | 0–1 | D220: a word the Spanish dictionary has and the English one hasn't counts as Spanish (Spanish typed without accents, less common words) |
+| `Lang.CorrectSpanish` | 1 | 0–1 | D220, user: "perhaps even include Spanish correction": Spanish is corrected as Spanish (Spanish dictionary, Spanish prompt); 0 = left as typed, as before |
+| `Lang.RememberMinutes` | 10 | 0–240 | D220: a field that was last written in another language stays in it this long, until a sentence reads as English (the first words of a sentence are too few to tell); 0 = off |
+| `Lang.SpanishWordGuard` | 1 | 0–1 | D220: a word of three letters or more that is Spanish, not English, is left for the AI while its sentence has no English word yet ("Bueno" became "Been", "Oye" "One") |
+| `Lang.FieldContext` | 1 | 0–1 | D220: at the first word typed in a field, the text already above the caret says which language it is in (a reply under a Spanish message) |
 
 ## Rule switches (D175): 1 = on, 0 = off; the safety rules (numbers, links, line breaks, objects) have none
 
@@ -198,4 +203,5 @@ Under `"words"`, by list name: `{ "add": [...], "remove": [...] }`. Added entrie
 
 - `write`: per program, `"retype"`, `"arrows"` or `"same-line"` (D102, D201): how fixes are typed there (`same-line`: arrows, fixes on the caret's own line only). A program with a rule is never placed (D200).
 - `prompt`: the AI's instructions and examples (D111: check with brain-eval first).
+- `promptSpanish`: the same for a sentence that reads as Spanish (D220; built in: `PromptTemplate.Spanish`). Same shape and checks as `prompt`.
 - `apps`, `mistakes`, `pcs`: counts learnt on PCs (D103, D138), written by `scripts/publish-learning.ps1`. Not edited by hand.

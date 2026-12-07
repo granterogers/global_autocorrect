@@ -62,11 +62,15 @@ public sealed class LlmRuntime : ILlmClient, IAsyncDisposable
         }
     }
 
-    public LlmRuntime(LlamaServerHost host, IClock clock, Func<PromptTemplate> prompt)
+    private readonly Func<PromptTemplate>? _spanishPrompt;
+
+    /// <param name="spanishPrompt">D220: the prompt for Spanish text (null: <paramref name="prompt"/> for everything).</param>
+    public LlmRuntime(LlamaServerHost host, IClock clock, Func<PromptTemplate> prompt, Func<PromptTemplate>? spanishPrompt = null)
     {
         _host = host;
         _clock = clock;
         _prompt = prompt;
+        _spanishPrompt = spanishPrompt;
         _lastActivityMs = clock.NowMs;
     }
 
@@ -77,14 +81,17 @@ public sealed class LlmRuntime : ILlmClient, IAsyncDisposable
         if (!_host.IsAlive) _ = EnsureStarting();
     }
 
-    public async Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken)
+    public Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken) => CleanAsync(text, "en", cancellationToken);
+
+    public async Task<LlmResult> CleanAsync(string text, string language, CancellationToken cancellationToken)
     {
         _lastActivityMs = _clock.NowMs;
         if (!_host.IsAlive && !await EnsureStarting().WaitAsync(cancellationToken).ConfigureAwait(false))
             throw new LlmUnavailableException("The model is not running.");
         var client = GetClient();
         client.Prompt = _prompt();
-        return await client.CleanAsync(text, cancellationToken).ConfigureAwait(false);
+        client.SpanishPrompt = _spanishPrompt?.Invoke();   // D220
+        return await client.CleanAsync(text, language, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>D159: on the suggestion slot; null unless the model is up (a suggestion never starts or waits for it).</summary>

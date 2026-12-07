@@ -11,11 +11,15 @@ namespace GlobalAutocorrect.Core.Tests.Simulated;
 public sealed class FakeLlm(Func<string, string> clean, double latencyMs = 300) : ILlmClient
 {
     public List<string> Requests { get; } = [];
+    public List<string> Languages { get; } = [];   // D220: each request's language, in order
     public bool Hang { get; set; }
 
-    public Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken)
+    public Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken) => CleanAsync(text, "en", cancellationToken);
+
+    public Task<LlmResult> CleanAsync(string text, string language, CancellationToken cancellationToken)
     {
         Requests.Add(text);
+        Languages.Add(language);
         return Hang ? new TaskCompletionSource<LlmResult>().Task : Task.FromResult(new LlmResult(clean(text), latencyMs));
     }
 }
@@ -51,13 +55,16 @@ public sealed class Harness
     public List<string> Noted { get; } = [];      // auto-learn counts (8.5)
     public List<string> Phrases { get; } = [];    // D40: "w1 w2 word"
 
-    public Harness(Func<string, string>? model = null, double latencyMs = 300, EngineOptions? options = null)
+    /// <param name="suggester">The English suggester (default: a small scripted table).</param>
+    /// <param name="spanish">D220: with the shipped Spanish dictionary and frequencies (Spanish corrected as Spanish).</param>
+    public Harness(Func<string, string>? model = null, double latencyMs = 300, EngineOptions? options = null, ISuggester? suggester = null, bool spanish = false)
     {
         Ed = new SimulatedEditor(Clock);
         if (model is not null) Llm = new FakeLlm(model, latencyMs);
-        var deps = new EngineDeps(Clock, Ed, HunspellTests.Shared, FakeSuggester.Default(), Llm,
+        var deps = new EngineDeps(Clock, Ed, HunspellTests.Shared, suggester ?? FakeSuggester.Default(), Llm,
             Personal.Contains, Personal.Add, Counters, Observed.Add, w => { Noted.Add(w); return false; },
-            ObservePhrase: (a, b, w) => Phrases.Add($"{a ?? "-"} {b ?? "-"} {w}"));
+            ObservePhrase: (a, b, w) => Phrases.Add($"{a ?? "-"} {b ?? "-"} {w}"),
+            SpanishSpeller: spanish ? Language.SpanishAssets.Speller : null, SpanishSuggester: spanish ? Language.SpanishAssets.Suggester : null);
         // D55's spacing rules are off unless a test asks for them: many tests type "i went their" for a scripted model
         // that matches that exact text, and "i" → "I" would change it under them. The D55 tests turn them on.
         Engine = new CorrectionEngine(options ?? new EngineOptions { TidySpacing = false }, deps);

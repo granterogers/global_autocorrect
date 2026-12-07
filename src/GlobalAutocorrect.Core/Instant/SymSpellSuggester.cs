@@ -26,6 +26,13 @@ public sealed class SymSpellSuggester : ISuggester
     /// <summary>Loads <c>freq_en_GB.txt</c> from <paramref name="assetsDir"/>.</summary>
     public static SymSpellSuggester FromAssets(string assetsDir) => new(Path.Combine(assetsDir, "freq_en_GB.txt"));
 
+    /// <summary>D220: <c>freq_es.txt</c> from <paramref name="assetsDir"/>, or null when the build has none.</summary>
+    public static SymSpellSuggester? SpanishFromAssets(string assetsDir)
+    {
+        string path = Path.Combine(assetsDir, "freq_es.txt");
+        return File.Exists(path) ? new(path) : null;
+    }
+
     public IReadOnlyList<SpellSuggestion> Lookup(string word, int max = 3)
     {
         if (string.IsNullOrEmpty(word) || max <= 0) return [];

@@ -9,6 +9,12 @@ public interface ILlmClient
     Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken);
 
     /// <summary>
+    /// D220: the same for text in <paramref name="language"/> ("en", or "es" for Spanish, corrected as Spanish with the
+    /// Spanish prompt). A client with no Spanish prompt uses its one prompt.
+    /// </summary>
+    Task<LlmResult> CleanAsync(string text, string language, CancellationToken cancellationToken) => CleanAsync(text, cancellationToken);
+
+    /// <summary>
     /// D159 (user: suggestions should be "based on the context of what I've already typed"): the model's likeliest next
     /// pieces of text after <paramref name="prompt"/>, each with its chance, on the model's second slot so the clean-up's
     /// stays as it was. Null when the model can't say (not running, busy, a stand-in without it).

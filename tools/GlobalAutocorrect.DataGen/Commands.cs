@@ -26,16 +26,22 @@ internal static class Commands
     /// Builds the SymSpell frequency list (1.5): corpus tokens that are letters (with internal apostrophes/hyphens)
     /// and valid en_GB-ise, counts summed by lower-case form, top 80,000, "word count" per line.
     /// </summary>
-    public static void Freq(string wordsPath, string assetsDir, string output)
+    private static readonly Regex FreqTokenAnyLetters = new(@"^\p{L}+(['-]\p{L}+)*$", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <param name="lang">"en" (en_GB-ise) or "es" (D220: es_ES, letters with accents kept).</param>
+    public static void Freq(string wordsPath, string assetsDir, string output, string lang = "en")
     {
-        var speller = HunspellSpellChecker.FromAssets(assetsDir);
+        ISpellChecker speller = lang == "es"
+            ? HunspellSpellChecker.SpanishFromAssets(assetsDir) ?? throw new FileNotFoundException("es_ES.dic/.aff not in " + assetsDir)
+            : HunspellSpellChecker.FromAssets(assetsDir);
+        var tokenOk = lang == "es" ? FreqTokenAnyLetters : FreqToken;
         var counts = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var line in File.ReadLines(wordsPath, Encoding.UTF8))
         {
             var parts = line.Split('\t');
             if (parts.Length < 3 || !long.TryParse(parts[2], out long count)) continue;
             string token = parts[1];
-            if (!FreqToken.IsMatch(token) || !speller.IsValid(token)) continue;
+            if (!tokenOk.IsMatch(token) || !speller.IsValid(token)) continue;
             string lower = token.ToLowerInvariant();
             counts[lower] = counts.GetValueOrDefault(lower) + count;
         }

@@ -42,6 +42,34 @@ public sealed record PromptTemplate(string System, IReadOnlyList<ChatTurn> Examp
         ]);
 
     /// <summary>
+    /// D220 (user: "perhaps even include Spanish correction"): the prompt for a sentence that reads as Spanish. The model is
+    /// told to correct it in Spanish and never translate; the brain's "promptSpanish" replaces it. Examples are made up.
+    /// </summary>
+    public static PromptTemplate Spanish { get; } = new(
+        """
+        You fix typing mistakes in short messages written in Spanish.
+        The text is Spanish: correct it in Spanish. Never translate it, and never change a Spanish word into an English one.
+        Fix: misspelt words; wrong, doubled, missing or swapped letters; missing accents and tildes (tambien → también, manana → mañana, esta → está when it means "is"); words wrongly joined or split; missing or extra spaces; grammar slips; capital letters; opening ¿ and ¡ only if the writer uses them elsewhere.
+        Keep: the writer's own words, tone, slang and sentence structure. Do not rephrase, do not swap in synonyms, do not add or remove content, and do not change numbers, names, links or email addresses. Keep any English words in the text as they are.
+        If the text has no mistakes, return it unchanged.
+        Reply with the corrected text only: no quotes, no notes.
+        """,
+        [
+            new("user", "hola, te escribo porqeu no pude llamarte ayer"),
+            new("assistant", "Hola, te escribo porque no pude llamarte ayer"),
+            new("user", "Nos vemos el lunes en la oficina."),
+            new("assistant", "Nos vemos el lunes en la oficina."),
+            new("user", "tambien necesito el informe para manana, gracais"),
+            new("assistant", "También necesito el informe para mañana, gracias"),
+            new("user", "creo que dejé las llaves en la mesa de la cocina"),
+            new("assistant", "Creo que dejé las llaves en la mesa de la cocina"),
+            new("user", "perdon por la demora, estaba en una reunion con el cliente"),
+            new("assistant", "Perdón por la demora, estaba en una reunión con el cliente"),
+            new("user", "Muchas gracias por todo, que tengas un buen fin de semana."),
+            new("assistant", "Muchas gracias por todo, que tengas un buen fin de semana."),
+        ]);
+
+    /// <summary>
     /// The prompt is a setting (5.2): a JSON file { "System": "...", "Examples": [ { "Role", "Content" } ] } replaces the
     /// built-in one. A missing or broken file falls back to the default, so a bad edit never stops corrections.
     /// </summary>

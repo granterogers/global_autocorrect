@@ -69,6 +69,14 @@ public sealed class RealTypingTests
     /// </summary>
     private static readonly bool Human = Environment.GetEnvironmentVariable("GA_RT_HUMAN") != "0";
 
+    /// <summary>
+    /// D220 (user, 2026-12-07: "It's still also tripping up a lot when im typing Spanish"): each varied run (seed not 0)
+    /// also types one message from data/eval/spanish.jsonl, made up: Spanish typed without accents (even seeds) or English
+    /// and Spanish together (odd seeds). The stand-in fixes their typos as it does the others; anything turned towards
+    /// English, or a correct Spanish word changed, scores as damage. GA_RT_SPANISH=0 leaves them out.
+    /// </summary>
+    private static readonly bool SpanishToo = Environment.GetEnvironmentVariable("GA_RT_SPANISH") != "0";
+
     /// <summary>The field as the typist sees it (null: it can't be read mid-run), and the app whose suggestion they watch.</summary>
     private sealed record Eyes(int AppPid, Func<string>? Read)
     {
@@ -117,6 +125,13 @@ public sealed class RealTypingTests
         var source = File.ReadLines(Path.Combine(Desk.Repo, "data", "eval", ShapesSet ? "shapes.jsonl" : "tuning.jsonl")).ToList();
         var breaks = new List<int>();
         if (seed != 0) source = source.OrderBy(_ => rnd.Next()).ToList();
+        if (seed != 0 && SpanishToo)   // D220: first in line, so the run has one
+        {
+            string kind = seed % 2 == 0 ? "es" : "mixed";
+            var spanish = File.ReadLines(Path.Combine(Desk.Repo, "data", "eval", "spanish.jsonl"))
+                .Where(l => JsonDocument.Parse(l).RootElement.GetProperty("lang").GetString() == kind).ToList();
+            source.Insert(0, spanish[rnd.Next(spanish.Count)]);
+        }
         var lines = new List<(string, string)>();
         int messages = 0;
         var fixes = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -131,7 +146,7 @@ public sealed class RealTypingTests
             // Only typos inside words (or a space moved by one), so each typed word lines up with the word it should be:
             // "att end training day n" has the right word count for "attend the training day in" but doesn't line up.
             var ops = doc.RootElement.GetProperty("ops").EnumerateArray().Select(o => o.GetString()).ToList();
-            if (ops.Any(o => o is not ("neighbour" or "double" or "swap" or "drop" or "misplace" or "apostrophe" or "lowercase")
+            if (ops.Any(o => o is not ("neighbour" or "double" or "swap" or "drop" or "misplace" or "apostrophe" or "lowercase" or "accent")   // D220: an accent left out (spanish.jsonl)
                              && !(ShapesSet && o is "insert" or "triple" or "short-word"))) continue;
             // The message's non-empty lines, each with the breaks typed after it (D195).
             var msg = new List<(string N, string C, int After)>();

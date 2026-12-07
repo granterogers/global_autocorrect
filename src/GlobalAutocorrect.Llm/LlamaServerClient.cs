@@ -38,12 +38,18 @@ public sealed class LlamaServerClient : ILlmClient, IDisposable
     /// <summary>The clean-up prompt (5.2). Read on every request, so changing it takes effect immediately.</summary>
     public PromptTemplate Prompt { get; set; }
 
-    public async Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken)
+    /// <summary>D220: the prompt for Spanish text; null uses <see cref="Prompt"/> for every language.</summary>
+    public PromptTemplate? SpanishPrompt { get; set; }
+
+    public Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken) => CleanAsync(text, "en", cancellationToken);
+
+    public async Task<LlmResult> CleanAsync(string text, string language, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(text);
+        var prompt = language == "es" && SpanishPrompt is not null ? SpanishPrompt : Prompt;
         var body = new JsonObject
         {
-            ["messages"] = new JsonArray(Prompt.BuildMessages(text)
+            ["messages"] = new JsonArray(prompt.BuildMessages(text)
                 .Select(t => (JsonNode)new JsonObject { ["role"] = t.Role, ["content"] = t.Content }).ToArray()),
             ["temperature"] = 0,
             ["max_tokens"] = PromptTemplate.MaxTokensFor(text),

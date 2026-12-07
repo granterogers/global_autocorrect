@@ -24,7 +24,9 @@ public sealed record EngineDeps(
     Action<string?, string?, string>? ObservePhrase = null,  // D40: (two back, one back, word) within a sentence
     Func<string, string, long>? PairCount = null,  // D37/D38: corpus count of a word pair
     Func<string, long>? WordCount = null,          // D37: corpus count of a word
-    Action<string?>? PhraseWord = null);           // D142: each plain word finished, null where a phrase must stop
+    Action<string?>? PhraseWord = null,            // D142: each plain word finished, null where a phrase must stop
+    ISpellChecker? SpanishSpeller = null,          // D220: es_ES; null: Spanish is only recognised, never corrected
+    ISuggester? SpanishSuggester = null);
 
 /// <summary>
 /// Feature A end to end (0.2): instant layer on each finished word, AI layer on sentence ends and pauses, all writes
@@ -35,6 +37,7 @@ public sealed class CorrectionEngine
     private readonly EngineOptions _o;
     private readonly EngineDeps _d;
     private readonly InstantCorrector _instant;
+    private readonly InstantCorrector? _instantEs;   // D220
     private readonly TidyRules _tidy;
     private readonly AiTrigger? _ai;
     private readonly WriteGate _gate;
@@ -172,6 +175,8 @@ public sealed class CorrectionEngine
         _o = options.Validate();
         _d = deps;
         _instant = new InstantCorrector(deps.Speller, deps.Suggester, deps.IsPersonalWord);
+        if (deps.SpanishSpeller is { } es && deps.SpanishSuggester is { } esSuggester)
+            _instantEs = new InstantCorrector(es, esSuggester, deps.IsPersonalWord) { Spanish = true };   // D220
         _tidy = new TidyRules(deps.Speller);
         if (deps.Llm is not null)
             _ai = new AiTrigger(_o, deps.Clock, deps.Llm, new EditRules(_o.Rules, deps.Speller, deps.IsPersonalWord) { PairCount = deps.PairCount, WordCount = deps.WordCount }, deps.Counters)
@@ -180,6 +185,11 @@ public sealed class CorrectionEngine
                 // D49: not in the dictionary, the personal dictionary or the UK word list.
                 IsObviousNonWord = _o.RevisitAfterMs <= 0 ? null : w => !deps.Speller.IsValid(w) && !deps.IsPersonalWord(w)
                     && !(deps.Suggester.Lookup(w.ToLowerInvariant(), 1) is [{ Distance: 0 }]),
+                // D220: Spanish sent as Spanish, with rules that know Spanish words; the field's language as remembered.
+                SpanishRules = deps.SpanishSpeller is { } esRules ? new EditRules(_o.Rules, esRules, deps.IsPersonalWord) : null,
+                SpanishSpeller = deps.SpanishSpeller,
+                EnglishSpeller = deps.SpanishSpeller is null ? null : deps.Speller,
+                Remembered = Remembered,
             };
         _gate = new WriteGate(_o, deps.Clock, deps.Keys, Session, deps.Counters);
         if (_ai is not null) _ai.Extended += _gate.Shift;   // D43
@@ -236,11 +246,14 @@ public sealed class CorrectionEngine
 
         if (effect.Word is { } typedBack && _undo.Recent.Count > 0) NoticeTypedBack(typedBack);   // D84: before it could be "fixed" again
         string? fix = null;
+        if (effect.Word is not null) LookAtField();   // D220: the field's language, at the first word typed in it
         // D116: a paragraph that reads as another language (Spanish...) is left as typed: no instant fixes, no tidying.
-        bool foreign = (effect.Word is not null || (k.Kind == KeyKind.Char && char.IsWhiteSpace(k.Char))) && ForeignAt(effect.Word);
-        if (effect.Word is { } fw && _o.InstantEnabled && !foreign)
+        // D220: Spanish gets the Spanish instant layer instead.
+        string? lang = (effect.Word is not null || (k.Kind == KeyKind.Char && char.IsWhiteSpace(k.Char))) ? LanguageAt(effect.Word) : null;
+        bool foreign = lang is not null;
+        if (effect.Word is { } fw && _o.InstantEnabled)
         {
-            fix = InstantFixFor(fw);
+            fix = WordFixFor(fw, lang);
             if (fix is not null)
             {
                 _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, fw.Start, fw.End, fw.Word, fix, _d.Clock.NowMs, k.Seq) { WholeWord = true, CapitalIfSentenceStart = fw.Start == 0 && _o.TidySpacing });   // D167
@@ -258,6 +271,7 @@ public sealed class CorrectionEngine
             _gate.TryWrite(Target);
         }
         if (effect.Word is { } learnt) Learn(learnt.Word, corrected: fix is not null, learnt.Start, fix, foreign);
+        if (effect.Word is { } finished) NoteLanguage(finished);   // D220
         // D142: a phrase stops at a sentence end, a line break, and anything that isn't typing on (a click, a paste, a
         // shortcut, moving the caret, another field).
         if (effect.SentenceEnded || (k.Kind == KeyKind.Char && k.Char == '\n') || k.Kind is not (KeyKind.Char or KeyKind.Backspace))
@@ -316,9 +330,68 @@ public sealed class CorrectionEngine
     /// <summary>
     /// D116: the paragraph being typed reads as another language. D213: or the sentence holding <paramref name="word"/> does,
     /// as the AI layer judges it: on a line of English and then German, "im" was made "I'm".
+    /// D220: the language at <paramref name="word"/> (null: English): its paragraph's, else its sentence's, else, while
+    /// the sentence so far has no English word in it, the language the field was last written in. The first words of a
+    /// Spanish sentence ("Claro", "Vale") are too few to tell, and were fixed as English typos.
     /// </summary>
-    private bool ForeignAt(FinishedWord? word) => Text.LanguageGuess.IsForeign(CurrentParagraph())
-        || (word is { } w && Learning.Tunables.LangSentenceCheck.On && Text.LanguageGuess.IsForeign(Text.LanguageGuess.SentenceAt(Session.Typed, w.Start)));
+    private string? LanguageAt(FinishedWord? word)
+    {
+        var es = _d.SpanishSpeller;
+        var en = es is null ? null : _d.Speller;
+        if (Text.LanguageGuess.Language(CurrentParagraph(), es, en) is { } p) return p;
+        if (word is not { } w) return null;
+        string sentence = Text.LanguageGuess.SentenceAt(Session.Typed, w.Start);
+        if (Learning.Tunables.LangSentenceCheck.On && Text.LanguageGuess.Language(sentence, es, en) is { } l) return l;
+        return Text.LanguageGuess.EnglishWords(sentence) == 0 ? Remembered() : null;
+    }
+
+    // D220: the language each field was last written in (by the field's id; "" when it isn't known), and when.
+    private readonly Dictionary<string, (string Lang, long AtMs)> _languages = new(StringComparer.Ordinal);
+    private string _fieldId = "";
+    private long _fieldLookedAt = -1;
+
+    private string? Remembered()
+    {
+        double minutes = Learning.Tunables.LangRememberMinutes.Value;
+        return minutes > 0 && _languages.TryGetValue(_fieldId, out var r) && _d.Clock.NowMs - r.AtMs <= minutes * 60_000 ? r.Lang : null;
+    }
+
+    private void Remember(string? lang)
+    {
+        if (lang is null) { _languages.Remove(_fieldId); return; }
+        _languages[_fieldId] = (lang, _d.Clock.NowMs);
+        if (_languages.Count > 64) _languages.Remove(_languages.MinBy(kv => kv.Value.AtMs).Key);
+    }
+
+    /// <summary>D220: after each word, what its paragraph or sentence says about the field's language.</summary>
+    private void NoteLanguage(FinishedWord word)
+    {
+        var es = _d.SpanishSpeller;
+        if (es is null) return;   // without the Spanish dictionary, D116/D213 as before
+        string sentence = Text.LanguageGuess.SentenceAt(Session.Typed, word.Start);
+        if ((Text.LanguageGuess.Language(CurrentParagraph(), es, _d.Speller) ?? Text.LanguageGuess.Language(sentence, es, _d.Speller)) is { } lang) Remember(lang);
+        else if (Text.LanguageGuess.EnglishWords(sentence) >= 2) Remember(null);   // a sentence that is clearly English
+    }
+
+    /// <summary>
+    /// D220: once per typing session, at its first word: which field this is, and what the text already above the caret
+    /// says about its language (a reply under a Spanish message, a Spanish email being continued).
+    /// </summary>
+    private void LookAtField()
+    {
+        if (_fieldLookedAt == Session.Generation || _d.SpanishSpeller is null || Target is null) return;
+        _fieldLookedAt = Session.Generation;
+        if (Learning.Tunables.LangRememberMinutes.Value <= 0 && !Learning.Tunables.LangFieldContext.On) return;
+        if (Target.ReadWindow() is not { CaretKnown: true } w) return;
+        _fieldId = w.TargetId ?? "";
+        if (!Learning.Tunables.LangFieldContext.On) return;
+        string before = TextNorm.Normalise(w.Before), typed = Session.Typed;
+        if (before.EndsWith(typed, StringComparison.Ordinal)) before = before[..^typed.Length];
+        if (before.Length > 400) before = before[^400..];
+        if (before.Trim().Length == 0) return;
+        if (Text.LanguageGuess.Language(before, _d.SpanishSpeller, _d.Speller) is { } lang) Remember(lang);
+        else if (Text.LanguageGuess.EnglishWords(before) >= 3) Remember(null);
+    }
 
     private string CurrentParagraph()
     {
@@ -411,9 +484,31 @@ public sealed class CorrectionEngine
 
     /// <summary>D154: an AI answer, a retry or a fix is still on its way for what has been typed.</summary>
     /// <summary>The instant fix for a finished word (4.3, D92), with a sentence start's capital (D141), or null.</summary>
-    private string? InstantFixFor(FinishedWord fw)
+    /// <summary>D220: the instant fix for <paramref name="fw"/> in <paramref name="lang"/>: English, Spanish, or none for another language.</summary>
+    private string? WordFixFor(FinishedWord fw, string? lang) => lang switch
     {
-        string? fix = _instant.TryCorrect(fw.Word, fw.IsSentenceStart, fw.PreviousWord, Target!.NamesNearby);
+        null => InstantFixFor(fw, _instant),
+        "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => InstantFixFor(fw, _instantEs),
+        _ => null,
+    };
+
+    /// <summary>
+    /// D220: the instant layer's answer alone (no field reads). In English, a word of three letters or more that the Spanish
+    /// dictionary has and the English one hasn't ("Bueno" became "Been", "Oye" "One", "necesito" "necessity") is left for
+    /// the AI while its sentence has no English word yet.
+    /// </summary>
+    private string? RawFix(FinishedWord fw, InstantCorrector corrector)
+    {
+        if (corrector == _instant && Learning.Tunables.LangSpanishWordGuard.On && _d.SpanishSpeller is { } es && fw.Word.Length >= 3
+            && es.IsValid(fw.Word) && !_d.Speller.IsValid(fw.Word)
+            && Text.LanguageGuess.EnglishWords(Text.LanguageGuess.SentenceAt(Session.Typed, fw.Start)) == 0)
+            return null;
+        return corrector.TryCorrect(fw.Word, fw.IsSentenceStart, fw.PreviousWord, Target!.NamesNearby);
+    }
+
+    private string? InstantFixFor(FinishedWord fw, InstantCorrector corrector)
+    {
+        string? fix = RawFix(fw, corrector);
         // D141 (stress runs: "fungers" at a line's start became "fingers"): D55 capitalises a sentence start only on a
         // key where no word was fixed, and the instant fix keeps the case as typed, so a fixed first word stayed small.
         // With tidying on, the fix carries the sentence start's capital itself.
@@ -434,8 +529,12 @@ public sealed class CorrectionEngine
         if (Paused || Target is null || !_o.InstantEnabled) return false;
         if (_aheadSeq == Session.LastKeySeq && _aheadGeneration == Session.Generation) return _aheadFix;
         _aheadSeq = Session.LastKeySeq; _aheadGeneration = Session.Generation;
-        _aheadFix = Session.WordAtEnd() is { } fw && !ForeignAt(fw)
-                    && _instant.TryCorrect(fw.Word, fw.IsSentenceStart, fw.PreviousWord, Target.NamesNearby) is not null;
+        _aheadFix = Session.WordAtEnd() is { } fw && LanguageAt(fw) switch
+        {
+            null => RawFix(fw, _instant),
+            "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => RawFix(fw, _instantEs),
+            _ => null,
+        } is not null;
         return _aheadFix;
     }
 
@@ -446,7 +545,7 @@ public sealed class CorrectionEngine
     public bool FinishWordForEnter()
     {
         if (Paused || Target is null || !_o.InstantEnabled || Session.WordAtEnd() is not { } fw) return false;
-        if (ForeignAt(fw) || InstantFixFor(fw) is not { } fix) return false;
+        if (WordFixFor(fw, LanguageAt(fw)) is not { } fix) return false;   // D220
         _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, fw.Start, fw.End, fw.Word, fix, _d.Clock.NowMs, _d.Keys.LatestKeySeq) { WholeWord = true });
         _gate.TryWrite(Target);
         return true;

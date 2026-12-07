@@ -117,6 +117,8 @@ public sealed class AppHost : IAsyncDisposable
     private Timer? _maintenance;
     private ISpellChecker? _speller;
     private ISuggester? _suggester;
+    private ISpellChecker? _spellerEs;   // D220
+    private ISuggester? _suggesterEs;
 
     public AppSettings Settings { get; private set; } = new();
     public PersonalDictionary Dictionary { get; } = new(Path.Combine(DataDir, "dictionary.txt"));
@@ -220,8 +222,11 @@ public sealed class AppHost : IAsyncDisposable
         Settings = _store.Load();
         Dictionary.AutoLearnEnabled = Settings.AutoLearnWords;
 
+        var spanish = Task.Run(() => (HunspellSpellChecker.SpanishFromAssets(AssetsDir), SymSpellSuggester.SpanishFromAssets(AssetsDir)));   // D220, alongside
         _speller = HunspellSpellChecker.FromAssets(AssetsDir);
         _suggester = SymSpellSuggester.FromAssets(AssetsDir);
+        try { (_spellerEs, _suggesterEs) = await spanish; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or FormatException) { Diagnose("spanish: dictionary not loaded (D220)"); }
         _ngram = NgramModel.FromAssets(AssetsDir);
         LoadPhrases();   // D142
         Phrases.Enabled = Settings.LearnPhrases;
@@ -247,7 +252,7 @@ public sealed class AppHost : IAsyncDisposable
             Models.ModelDownloader.Labelled(Path.Combine(CacheDir, "llama", build, "cpu", "llama-server.exe"), gpu: false),
             CpuModelPath: Path.Combine(CacheDir, "models", Settings.FallbackModel),
             ExtraArgs: ServerFlags.LookupDecoding));   // D56
-        _llm = new LlmRuntime(host, SystemClock.Instance, CurrentPrompt) { IdleUnloadMinutes = Settings.IdleUnloadMinutes };   // D111
+        _llm = new LlmRuntime(host, SystemClock.Instance, CurrentPrompt, () => _brainPromptEs ?? PromptTemplate.Spanish) { IdleUnloadMinutes = Settings.IdleUnloadMinutes };   // D111, D220
 
         _uia = new UiaWorker();
         Target = new UiaTextTarget(_uia, TargetGate.Create(new AppExclusions(Settings.ExcludedApps ?? AppExclusions.Defaults)), Diagnose, _counters.Timings) { Cost = ReadCost, KeySeq = () => _hook?.LatestKeySeq ?? -1, ModifiersDown = () => _hook?.ModifiersDown ?? false };   // D97, D122
@@ -314,6 +319,7 @@ public sealed class AppHost : IAsyncDisposable
     private BrainMonitor? _brain;
     private IReadOnlyDictionary<string, double>? _tuning;
     private PromptTemplate? _brainPrompt;
+    private PromptTemplate? _brainPromptEs;   // D220
 
     /// <summary>D111: a prompt file the user chose in Settings, else the brain's, else the built-in one. Read before every request.</summary>
     private PromptTemplate CurrentPrompt() =>
@@ -346,6 +352,7 @@ public sealed class AppHost : IAsyncDisposable
         Tunables.Apply(b.Tuning);   // D155: read where they're used, so they take effect at once
         WordLists.Apply(b.Words);   // D175: the word lists, the same way
         _brainPrompt = b.Prompt?.ToTemplate();   // D111
+        _brainPromptEs = b.PromptSpanish?.ToTemplate();   // D220
     }
 
     /// <summary>The engine is rebuilt only when the brain changed a value it runs with; on the UI thread, like a settings change.</summary>
@@ -379,7 +386,7 @@ public sealed class AppHost : IAsyncDisposable
     private ILlmClient? ModelClient()
     {
         string? mock = Environment.GetEnvironmentVariable("GA_E2E") == "1" ? Environment.GetEnvironmentVariable("GA_E2E_LLM_URL") : null;
-        return mock is null ? _llm : (_mockClient ??= new LlamaServerClient(new Uri(mock), PromptTemplate.Default));
+        return mock is null ? _llm : (_mockClient ??= new LlamaServerClient(new Uri(mock), PromptTemplate.Default) { SpanishPrompt = PromptTemplate.Spanish });   // D220
     }
 
     private LlamaServerClient? _mockClient;
@@ -401,7 +408,8 @@ public sealed class AppHost : IAsyncDisposable
             ObservePhrase: (a, b, w) => History.ObservePhrase(a, b, w, CurrentApp),   // D40, D57
             PairCount: _ngram is null ? null : _ngram.PairCount,    // D37, D38
             WordCount: _ngram is null ? null : _ngram.CountOf,      // D37
-            PhraseWord: w => { if (w is null) Phrases.Break(); else Phrases.Word(w); }))   // D142
+            PhraseWord: w => { if (w is null) Phrases.Break(); else Phrases.Word(w); },   // D142
+            SpanishSpeller: _spellerEs, SpanishSuggester: _suggesterEs))   // D220
         { Paused = Settings.Paused, Health = Health, Mistakes = Mistakes };   // D81, D84
         engine.Corrected += n => Corrected?.Invoke(n);
         // D126: every fix written, for the report shortcut: how and how far, never what (8.6).

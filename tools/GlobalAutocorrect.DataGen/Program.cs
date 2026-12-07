@@ -6,7 +6,7 @@ internal static class Program
         Usage:
           GlobalAutocorrect.DataGen noise --in <messages.jsonl> --out <noisy.jsonl> --seed <int>
           GlobalAutocorrect.DataGen split --noisy <noisy.jsonl> --garbled <garbled.jsonl> --seed <int> --holdout <int> --out <dir>
-          GlobalAutocorrect.DataGen freq --words <words.txt> --assets <assetsDir> --out <freq_en_GB.txt>
+          GlobalAutocorrect.DataGen freq --words <words.txt> --assets <assetsDir> --out <freq_en_GB.txt> [--lang es]
           GlobalAutocorrect.DataGen ngram --sentences <sentences.txt> --assets <assetsDir> --out <ngram.bin> [--min-count <int>]
           GlobalAutocorrect.DataGen userstyle --tuning <tuning.jsonl> --out <userstyle.jsonl> --seed <int> --per-kind <int>
           GlobalAutocorrect.DataGen learning --local <apphealth.json> --pc <id> --dir <data/learning> --out <brain/brain.json>
@@ -71,7 +71,7 @@ internal static class Program
             else if (args[0] == "freq")
             {
                 if (!Has(opts, "words", "assets", "out")) return Fail();
-                Commands.Freq(opts["words"], opts["assets"], opts["out"]);
+                Commands.Freq(opts["words"], opts["assets"], opts["out"], opts.GetValueOrDefault("lang", "en"));   // D220: --lang es
             }
             else
             {
