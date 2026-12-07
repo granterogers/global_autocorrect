@@ -108,7 +108,7 @@ concurrency:
 jobs:
   e2e:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90   # D219: the human typist (Tab, read-back, pauses) is slower than the old one
     defaults:
       run:
         shell: pwsh
@@ -253,7 +253,7 @@ jobs:
       # At medium integrity, as on the user's PC: the runner account is an administrator with UAC off, and the app
       # refuses to run elevated (10.8). See .github/scripts/Start-MediumIntegrity.ps1.
       - name: Test (E2E)
-        timeout-minutes: 35
+        timeout-minutes: 75   # D219
         env:
           GA_E2E: '1'
           GA_PROBE: ${{ inputs.probe && '1' || '' }}

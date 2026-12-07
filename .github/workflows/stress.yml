@@ -1,5 +1,5 @@
 # D130, user request "continue to run stress tests … different patterns, different words … picking up the bugs …
-# run in the background". Every 3 hours, on the latest main: the real-typing test in every editor, typed with real-use
+# run in the background". Every hour (D219; every 3 hours before), on the latest main: the real-typing test in every editor, typed with real-use
 # habits (D126), with messages chosen afresh from the tuning set each run (never the holdout, 6.1), once with the right
 # answers and once with a model stand-in that misbehaves (capitals, repeated or dropped words, added "?" or "!"). Each
 # run has its own seeds, so no two runs type the same thing; the seed is in the log, so a failure can be replayed.
@@ -8,7 +8,7 @@ name: Stress
 
 on:
   schedule:
-    - cron: '15 */3 * * *'
+    - cron: '15 * * * *'   # D219: hourly, typed as a person (public repo: free minutes)
   workflow_dispatch:
   # D131: the cloud fix routine pushes a candidate fix here to run the same stress suite before it releases anything.
   push:
