@@ -275,3 +275,5 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D222 (4.6, 7.1):** while Enter is held for an instant fix, only instant fixes are written (`Enter.InstantOnlyWhileHeld`): an AI write held CKEditor's Enter 1.6 s. 2 tests.
 - **D223 (7.4, 7.5):** the suggestion overlay arms and notes what it shows before drawing, so a key in the gap can't leave a drawn suggestion with Tab armed for the key before (the rare Tab escape: TinyMCE lost the rest of a line).
 - **D224 (4.6, 7.1):** a held Enter waits only for the last word's instant fix (`Enter.HoldForLastWordOnly`): CKEditor held it 1.6 s for a fix 45 characters back. 1 test.
+- **D225 (4.6, 7.1):** the user's key wins over a placed fix (`Place.KeyWins`); lag past `Perf.LagMs` logged (numbers only); typist budgets 400 ms keys, 600 ms Enter; hook max reported.
+- **D226 (11.3):** Stress v2.0: the human typist also clicks into the text, presses Ctrl+Z (and puts it back), pastes, and selects all and retypes.

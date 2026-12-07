@@ -106,6 +106,6 @@ public static class KeyHold
         };
     }
 
-    /// <summary>Tests only.</summary>
+    /// <summary>Keys held now (D225: a placed write yields to them).</summary>
     public static int HeldCount { get { lock (Gate) return Held.Count; } }
 }

@@ -81,6 +81,7 @@ public sealed class RealTypingTests
     private sealed record Eyes(int AppPid, Func<string>? Read)
     {
         public int Looked, Tabbed, Kept, TakenBack, MarksAfter, Unclear, Escaped, LookedBack, Retyped;
+        public int Clicked, Undid, Pasted, Redone, Reselected;   // D226
         public volatile int Line, At;   // where the typist is, for a stuck run's report
     }
 
@@ -380,13 +381,13 @@ public sealed class RealTypingTests
         if (Human)
         {
             // D219: what the typist did with the suggestions, and the longest any of their keys waited behind the app.
-            var (keysMax, enterMax, hookP95) = Held(app);
-            string human = $"| {run} | {eyes.Looked} | {eyes.Tabbed} | {eyes.Kept} | {eyes.MarksAfter} | {eyes.TakenBack} | {eyes.Unclear} | {eyes.Escaped} | {eyes.LookedBack} | {eyes.Retyped} | {keysMax:F0} | {enterMax:F0} | {hookP95:F0} |\n";
+            var (keysMax, enterMax, hookP95, hookMax) = Held(app);
+            string human = $"| {run} | {eyes.Looked} | {eyes.Tabbed} | {eyes.Kept} | {eyes.MarksAfter} | {eyes.TakenBack} | {eyes.Unclear} | {eyes.Escaped} | {eyes.LookedBack} | {eyes.Retyped} | {eyes.Clicked} | {eyes.Undid} ({eyes.Redone} put back) | {eyes.Pasted} | {eyes.Reselected} | {keysMax:F0} | {enterMax:F0} | {hookP95:F0} | {hookMax:F0} |\n";
             string hp = Path.Combine(Desk.Repo, "artifacts", "realtyping", "human.md");
-            if (!File.Exists(hp)) File.WriteAllText(hp, "| editor | looked | Tab | kept | mark after | taken back | unclear | Escape | looked back | retyped | keys held max ms | Enter held max ms | hook p95 ms |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            if (!File.Exists(hp)) File.WriteAllText(hp, "| editor | looked | Tab | kept | mark after | taken back | unclear | Escape | looked back | retyped | clicked | Ctrl+Z | pasted | select-all | keys held max ms | Enter held max ms | hook p95 ms | hook max ms (D225) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
             File.AppendAllText(hp, human);
             TestContext.Current.SendDiagnosticMessage($"{run}: human {human.Trim()}");
-            int enterBudget = editor is "chat" ? EnterSendsBudgetMs : HeldBudgetMs;
+            int enterBudget = editor is "chat" ? EnterSendsBudgetMs : EnterBudgetMs;
             Assert.True(keysMax <= HeldBudgetMs && enterMax <= enterBudget && hookP95 <= 20,
                 $"{editor}: the user's keys waited {keysMax:F0} ms behind a fix (budget {HeldBudgetMs}), Enter {enterMax:F0} ms ({enterBudget}), " +
                 $"hook p95 {hookP95:F0} ms (20) (D219: it feels stuck); {app.Diagnostics()}");
@@ -488,12 +489,14 @@ public sealed class RealTypingTests
     }
 
     /// <summary>D219: the longest the user's keys may wait behind a fix before it feels stuck, and Enter in a box that sends
-    /// on it (D154 holds it for the line's fix, 1.5 s at most by design).</summary>
-    private const int HeldBudgetMs = 1000, EnterSendsBudgetMs = 1600;
+    /// on it (D154 holds it for the line's fix, 1.5 s at most by design). D225 (user: "my key strokes are delayed, like
+    /// there is a lag... this sw should be as invisible as possible"): keys 1 s → 400 ms, Enter elsewhere 1 s → 600 ms.
+    /// Measured before: most editors 15–190 ms; CKEditor's placed fixes 600 ms, which D225 cut short.</summary>
+    private const int HeldBudgetMs = 400, EnterBudgetMs = 600, EnterSendsBudgetMs = 1600;
 
     /// <summary>D219: from the app's own timings (durations only): the longest hold of the user's keys and of Enter, and
     /// how long the hook took to pass a key on (p95). The app saves them each second under E2E.</summary>
-    private static (double KeysMax, double EnterMax, double HookP95) Held(AppUnderTest app)
+    private static (double KeysMax, double EnterMax, double HookP95, double HookMax) Held(AppUnderTest app)
     {
         Thread.Sleep(1500);
         string path = Path.Combine(app.DataDir, "timings.json");
@@ -504,7 +507,7 @@ public sealed class RealTypingTests
                 using var doc = JsonDocument.Parse(File.ReadAllText(path));
                 double Get(string stage, string what) =>
                     doc.RootElement.TryGetProperty(stage, out var s) && s.TryGetProperty(what, out var v) ? v.GetDouble() : 0;
-                return (Get("keys.heldMs", "Max"), Get("enter.heldMs", "Max"), Get("key.hookDelay", "P95"));
+                return (Get("keys.heldMs", "Max"), Get("enter.heldMs", "Max"), Get("key.hookDelay", "P95"), Get("key.hookDelay", "Max"));
             }
             catch (Exception e) when ((e is IOException || e is JsonException) && attempt < 10) { Thread.Sleep(100); }
         }
@@ -617,7 +620,7 @@ public sealed class RealTypingTests
                 else Thread.Sleep(rnd.Next(45, 140));
                 if (ch == ' ' && rnd.Next(10) == 0) Thread.Sleep(rnd.Next(300, 900));   // a short think, never 1.5 s (4.6.b)
                 if (Chaos && ch == ' ' && habits.Next(14) == 0) Thread.Sleep(habits.Next(1600, 3000));   // a real pause mid-message
-                if (ch == ' ' && eyes?.Read is { } look) TripUp(eyes, look, script.Lines[l], at, trips, rnd);   // D219
+                if (ch == ' ' && eyes?.Read is { } look) at = TripUp(eyes, look, script.Lines[l], at, l == 0, trips, rnd);   // D219, D226
                 // D219: a person stops now and then when a sentence is done (to think, or read it over).
                 if (eyes is not null && ch == ' ' && at >= 2 && line[at - 1] is '.' or '!' or '?' && trips.Next(3) == 0) Thread.Sleep(trips.Next(900, 2600));
             }
@@ -712,31 +715,32 @@ public sealed class RealTypingTests
 
     /// <summary>
     /// D219 (user: "to try to trip it up, to use it just like a normal person"): at a word's end, now and then, what people
-    /// do without thinking, each leaving the text as meant so the score still says whether the app damaged anything:
-    /// arrow back over a word to look at it and come back (the caret leaves while fixes are on their way), or delete the
-    /// word just typed and type it again (only a word that needed no fix, so its length is sure).
+    /// do without thinking, each leaving the text as meant (or a word as typed: a miss, never damage) so the score still
+    /// says whether the app damaged anything: arrow back over a word to look at it and come back (the caret leaves while
+    /// fixes are on their way), or delete the word just typed and type it again (only a word that needed no fix, so its
+    /// length is sure). D226 (user: "add the clicks, Ctrl+Z, paste and select-all trip-ups too"): click into the text a
+    /// few letters back and come back; Ctrl+Z, see what went, and put it back (Ctrl+Y, or type it again; an undone fix is
+    /// left undone, as a person who pressed it means); paste the next word instead of typing it; and on the first line,
+    /// select everything and type it again as it shows. Returns where typing goes on in the noisy line.
     /// </summary>
-    private static void TripUp(Eyes eyes, Func<string> read, (string Noisy, string Clean) line, int spaceAt, Random trips, Random rnd)
+    private static int TripUp(Eyes eyes, Func<string> read, (string Noisy, string Clean) line, int spaceAt, bool firstLine, Random trips, Random rnd)
     {
         int roll = trips.Next(40);
         int start = line.Noisy.LastIndexOf(' ', Math.Max(0, spaceAt - 1)) + 1;
-        if (start >= spaceAt) return;
+        if (start >= spaceAt) return spaceAt;
         string word = line.Noisy[start..spaceAt];
         string[] c = line.Clean.Split(' ');
         int wi = line.Noisy[..start].Count(x => x == ' ');
+        // Only where the field ends at the caret (not above a signature), so Ctrl+End brings them back exactly, whatever a
+        // fix landing meanwhile did to the text before it.
+        bool AtEnd(out string seen) { seen = Steady(read); return seen.TrimEnd().EndsWith(word, StringComparison.Ordinal); }
         if (roll == 0 && spaceAt >= 6)
         {
-            // Back only where the field ends at the caret (not above a signature), so Ctrl+End brings them back exactly,
-            // whatever a fix landing meanwhile did to the text before it.
-            string seen = Steady(read);
-            if (!seen.TrimEnd().EndsWith(word, StringComparison.Ordinal)) return;
+            if (!AtEnd(out _)) return spaceAt;
             int k = Math.Min(spaceAt - 2, trips.Next(3, 16));
             for (int i = 0; i < k; i++) Tap(0x25, rnd);   // Left
             Thread.Sleep(trips.Next(250, 800));
-            Press(0x11, up: false);   // Ctrl+End
-            Tap(0x23, rnd);
-            Press(0x11, up: true);
-            Thread.Sleep(rnd.Next(60, 150));
+            CtrlEnd(rnd);
             eyes.LookedBack++;
         }
         else if (roll == 1 && wi < c.Length && c[wi] == word && word.All(char.IsLetter))
@@ -746,6 +750,96 @@ public sealed class RealTypingTests
             Desk.Type(word + " ", rnd.Next(60, 110));
             eyes.Retyped++;
         }
+        else if (roll == 2 && spaceAt >= 10)
+        {
+            // A click a few letters back on the line, to look, then Ctrl+End: the caret moved by the mouse, not by keys.
+            if (!AtEnd(out _) || CaretNow() is not { } caret || caret.Height <= 0) return spaceAt;
+            int back = trips.Next(25, 60);
+            Desk.ClickAt(caret.X - back, caret.Y + caret.Height / 2);
+            Thread.Sleep(trips.Next(300, 900));
+            CtrlEnd(rnd);
+            eyes.Clicked++;
+        }
+        else if (roll == 3 && spaceAt >= 6)
+        {
+            // Ctrl+Z: whatever the editor takes back (a fix, or some of the typing), then put back as it was.
+            if (!AtEnd(out string before)) return spaceAt;
+            Press(0x11, up: false); Tap(0x5A, rnd); Press(0x11, up: true);   // Ctrl+Z
+            Thread.Sleep(trips.Next(300, 700));
+            string undone = Steady(read);
+            eyes.Undid++;
+            if (undone == before) return spaceAt;
+            Press(0x11, up: false); Tap(0x59, rnd); Press(0x11, up: true);   // Ctrl+Y
+            Thread.Sleep(trips.Next(300, 600));
+            string redone = Steady(read);
+            if (redone == before) { eyes.Redone++; return spaceAt; }
+            // No redo here: what went from the end is typed again; anything else (a fix undone) is left as the user chose.
+            string now = redone;
+            if (before.StartsWith(now, StringComparison.Ordinal) && before.Length - now.Length <= 2000)
+            {
+                CtrlEnd(rnd);
+                foreach (char ch in before[now.Length..])
+                {
+                    if (ch == '\n') Tap(0x0D, rnd);
+                    else Desk.Type(ch.ToString(), rnd.Next(40, 90));
+                }
+                eyes.Redone++;
+            }
+        }
+        else if (roll == 4 && spaceAt + 1 < line.Noisy.Length)
+        {
+            // The next word pasted instead of typed (one that needs no fix, so pasting it leaves the text as meant).
+            int next = line.Noisy.IndexOf(' ', spaceAt + 1);
+            if (next < 0 || wi + 1 >= c.Length) return spaceAt;
+            string paste = line.Noisy[(spaceAt + 1)..next];
+            if (paste != c[wi + 1] || paste.Length < 2 || !paste.All(char.IsLetter) || !AtEnd(out string before)) return spaceAt;
+            SetClipboard(paste + " ");
+            Press(0x11, up: false); Tap(0x56, rnd); Press(0x11, up: true);   // Ctrl+V
+            if (!Desk.WaitUntil(() => Seen(read).TrimEnd().EndsWith(paste, StringComparison.Ordinal), 1500))
+            {
+                Desk.Type(paste + " ", rnd.Next(60, 110));   // the paste didn't come: typed instead
+                return next;
+            }
+            Thread.Sleep(rnd.Next(150, 400));
+            eyes.Pasted++;
+            return next;
+        }
+        else if (roll == 5 && firstLine)
+        {
+            // Select everything and type it again as it shows: only a field holding just this line (no signature).
+            if (!AtEnd(out string seen) || seen.Contains('\n') || seen.Length > 90 || seen.Length < 8) return spaceAt;
+            Press(0x11, up: false); Tap(0x41, rnd); Press(0x11, up: true);   // Ctrl+A
+            Thread.Sleep(trips.Next(300, 700));
+            string again = seen.EndsWith(' ') ? seen : seen + " ";
+            Desk.Type(again, rnd.Next(55, 100));
+            eyes.Reselected++;
+            Thread.Sleep(rnd.Next(200, 500));
+        }
+        return spaceAt;
+    }
+
+    private static void CtrlEnd(Random rnd)
+    {
+        Press(0x11, up: false);   // Ctrl+End
+        Tap(0x23, rnd);
+        Press(0x11, up: true);
+        Thread.Sleep(rnd.Next(60, 150));
+    }
+
+    private static readonly Lazy<UIA3Automation> Uia = new(() => new UIA3Automation());
+
+    /// <summary>D226: the caret's place on screen, as UI Automation reports it, or null.</summary>
+    private static System.Drawing.Rectangle? CaretNow()
+    {
+        try { return Screen.CaretRect(Uia.Value, out _); } catch (Exception) { return null; }
+    }
+
+    private static void SetClipboard(string text)
+    {
+        var t = new Thread(() => { for (int i = 0; i < 5; i++) { try { System.Windows.Clipboard.SetText(text); return; } catch (COMException) { Thread.Sleep(100); } } });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
     }
 
     /// <summary>The field's text as the typist reads it (editors' own spaces and invisible fillers aside).</summary>

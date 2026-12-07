@@ -26,6 +26,9 @@ public sealed class EngineLoop : IDisposable
     /// <summary>D94: where to record how late keys reach the hook and this loop (durations only).</summary>
     public GlobalAutocorrect.Core.Telemetry.Timings? Timings { get; init; }
 
+    /// <summary>D225: a key the system delivered this late (stage, ms): numbers only.</summary>
+    public Action<string, double>? Lagged { get; init; }
+
     public EngineLoop(CorrectionEngine engine, KeyboardHook hook)
     {
         _engine = engine;
@@ -128,6 +131,7 @@ public sealed class EngineLoop : IDisposable
                 if (e.IsDown && !e.Injected && !KeyboardHook.IsModifier(e.Vk) && Timings is { } t)   // D94
                 {
                     t.Record("key.hookDelay", e.HookDelayMs);
+                    if (e.HookDelayMs >= Core.Learning.Tunables.PerfLagMs.Int) Lagged?.Invoke("key.hookDelay", e.HookDelayMs);   // D225
                     t.Record("key.toEngine", GlobalAutocorrect.Core.Engine.SystemClock.Instance.NowMs - e.AtMs);
                 }
                 foreach (var k in _translator.Translate(e))

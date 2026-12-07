@@ -114,6 +114,14 @@ public static class Desk
         Thread.Sleep(300);
     }
 
+    /// <summary>D226: a real left click at a screen point (the typist clicking into their own text).</summary>
+    public static void ClickAt(int x, int y)
+    {
+        SetCursorPos(x, y);
+        Thread.Sleep(40);
+        SendInputWriter.Send([Mouse(0x0002), Mouse(0x0004)]);   // MOUSEEVENTF_LEFTDOWN, LEFTUP
+    }
+
     private static INPUT Mouse(uint flags) => new() { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = flags } } };
 
     /// <summary>D198: the first non-null result of <paramref name="find"/> within <paramref name="ms"/>, or null.</summary>

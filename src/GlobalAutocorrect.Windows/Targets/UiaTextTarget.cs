@@ -233,16 +233,31 @@ public sealed class UiaTextTarget(UiaWorker worker, Func<UiaSnapshot, TargetStat
                 Refuse("not-selected");
                 return false;
             }
-            if (!Until(Core.Learning.Tunables.PlaceSelectWaitMs.Int, () => worker.Invoke(r => r.PlaceSelectionIsFix(), false))) return NotSelected();
+            // D225 (user: "sometimes my key strokes are delayed, like there is a lag"): the user's key wins. A key pressed
+            // before the fix is typed sends the caret straight back with the fix untouched; the fix waits for the next
+            // pause. Held keys used to wait out the whole placement (CKEditor: up to 0.7 s).
+            bool KeyWaiting() => Core.Learning.Tunables.PlaceKeyWins.On && GlobalAutocorrect.Windows.Input.KeyHold.HeldCount > 0;
+            bool Yielded()
+            {
+                worker.Invoke(r => r.PlaceReturn(0, fixUntouched: true), false);
+                Until(Core.Learning.Tunables.PlaceSelectWaitMs.Int, () => worker.Invoke(r => r.PlaceReturned(original), false));
+                LastEditBlocked = true;
+                diagnose?.Invoke($"place: app={LastSnapshot?.ProcessName ?? "?"} yielded to a key (D225, no text)");
+                return false;
+            }
+            if (!Until(Core.Learning.Tunables.PlaceSelectWaitMs.Int, () => KeyWaiting() || worker.Invoke(r => r.PlaceSelectionIsFix(), false))) return NotSelected();
+            if (KeyWaiting()) return Yielded();
             Thread.Sleep(Core.Learning.Tunables.PlaceSettleMs.Int);   // the page's editor takes the selection from the browser's selectionchange event
             // D151 (Teams, 20 Nov: "release" typed beside the word, not over it): CKEditor takes the browser's selection
             // into its own model a moment later. Typed before then, the fix goes in at its old place. Give it longer, and
             // type only if the selection is still the fix.
             if (RetypeInsteadOfArrows)
             {
-                Thread.Sleep(Core.Learning.Tunables.PlaceCkEditorSettleMs.Int);   // D155
+                Until(Core.Learning.Tunables.PlaceCkEditorSettleMs.Int, () => KeyWaiting());   // D155; D225: a key cuts it short
+                if (KeyWaiting()) return Yielded();
                 if (!worker.Invoke(r => r.PlaceSelectionIsFix(), false)) return NotSelected();
             }
+            if (KeyWaiting()) return Yielded();
             var writer = new SendInputWriter(GlobalAutocorrect.Windows.Input.InjectionTag.Value) { TypeAsUnicode = true };
             if (!writer.ApplyEdit(0, replacement.Length == 0 ? 1 : 0, replacement)) return false;   // a Backspace deletes the selection
             bool typed = Until(Core.Learning.Tunables.PlaceTypedWaitMs.Int, () => worker.Invoke(r => r.PlaceTyped(replacement), false));

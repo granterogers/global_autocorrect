@@ -4,7 +4,9 @@
 # answers and once with a model stand-in that misbehaves (capitals, repeated or dropped words, added "?" or "!"). Each
 # run has its own seeds, so no two runs type the same thing; the seed is in the log, so a failure can be replayed.
 # A failure opens an issue (or adds to the open one) with the scores and what was damaged: synthetic text only.
-name: Stress
+# Stress v2.0 (user, 2026-12-07): the human typist (D219), Spanish (D220), lag budgets (D225), and its trip-ups:
+# clicks into the text, Ctrl+Z, paste, select-all and retype (D226).
+name: Stress v2.0
 
 on:
   schedule:
@@ -57,7 +59,7 @@ jobs:
           URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           {
-            echo "Stress run ${{ github.run_number }} failed: $URL"
+            echo "Stress v2.0 run ${{ github.run_number }} failed: $URL"
             echo
             for f in results/*/realtyping/summary.md; do
               [ -f "$f" ] || continue

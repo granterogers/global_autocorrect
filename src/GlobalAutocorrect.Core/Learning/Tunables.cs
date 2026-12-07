@@ -65,6 +65,8 @@ public static class Tunables
     public static readonly Tunable PlaceCkEditorSettleMs = Define("Place.CkEditorSettleMs", 120, 0, 1000, "D151: extra pause in CKEditor (Teams)");
     public static readonly Tunable PlaceTypedWaitMs = Define("Place.TypedWaitMs", 1000, 200, 3000, "D122: wait for the replacement to show");
     public static readonly Tunable PlaceReturnWaitMs = Define("Place.ReturnWaitMs", 500, 100, 2000, "D122: wait for the caret to be back");
+    public static readonly Tunable PlaceKeyWins = Define("Place.KeyWins", 1, 0, 1, "D225: a key pressed while a fix on an earlier line is being placed sends the caret back with the fix untouched (it waits for the next pause): keys aren't held for the whole placement");
+    public static readonly Tunable PerfLagMs = Define("Perf.LagMs", 150, 30, 2000, "D225: a key held or delayed this long by the app is written to the diagnostics log as lag (numbers and program only), so the user's felt lag can be traced");
     public static readonly Tunable PlaceStrayCopyRepair = Define("Place.StrayCopyRepair", 1, 0, 1, "D151: take out a fix typed beside the word (0 = off)");
     public static readonly Tunable KeyHoldMaxMs = Define("Hold.MaxMs", 3000, 500, 10_000, "D122: the longest the user's keys are held during a write");
 

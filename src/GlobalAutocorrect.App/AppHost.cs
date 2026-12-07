@@ -36,6 +36,20 @@ public sealed class AppHost : IAsyncDisposable
     /// One line per problem worth explaining later (a failed verify): app name, kind, character codes. Never typed text
     /// (8.6). Kept small: the file is cut in half past 256 KB.
     /// </summary>
+    /// <summary>
+    /// D225 (user: "sometimes my key strokes are delayed, like there is a lag... this sw should be as invisible as
+    /// possible"): any wait of the user's keys past <c>Perf.LagMs</c> goes in the diagnostics log with the program and the
+    /// app's own state (GC pause, CPU), so felt lag can be traced to its cause. Numbers and the program's name only (8.6).
+    /// </summary>
+    private void NoteLag(string stage, double ms)
+    {
+        if (ms < GlobalAutocorrect.Core.Learning.Tunables.PerfLagMs.Int) return;
+        string app = Target?.LastSnapshot?.ProcessName ?? "?";
+        double gcMs = GC.GetTotalPauseDuration().TotalMilliseconds;
+        string line = $"lag: {stage} {ms:F0} ms app={app} gcPauseTotalMs={gcMs:F0} gen2={GC.CollectionCount(2)} (D225, numbers only)";
+        ThreadPool.QueueUserWorkItem(_ => Diagnose(line));   // never the file write on the hook's or the engine's thread
+    }
+
     public static void Diagnose(string line)
     {
         Recent.Add(line);   // D126
@@ -266,7 +280,7 @@ public sealed class AppHost : IAsyncDisposable
         _hook = new KeyboardHook(untaggedInjectedIsPhysical: Environment.GetEnvironmentVariable("GA_E2E") == "1");
         _hook.Start();
 
-        _loop = new EngineLoop(BuildEngine(), _hook) { Timings = _counters.Timings };   // D94
+        _loop = new EngineLoop(BuildEngine(), _hook) { Timings = _counters.Timings, Lagged = NoteLag };   // D94, D225
         _loop.SuggestionAccepted += () => SuggestionAcceptedByTab?.Invoke();
         // D67: after an idle unload, start reloading as soon as focus lands in a field the app corrects, or on the first key.
         _reload = new EarlyReload(_llm, SystemClock.Instance, () => Settings.Paused, UiaTextTarget.OwnWindowInForeground,
@@ -288,8 +302,8 @@ public sealed class AppHost : IAsyncDisposable
         if (Environment.GetEnvironmentVariable("GA_E2E") == "1") GlobalAutocorrect.Windows.Input.WriteFence.Trace = Diagnose;   // D115: screen tests only
         GlobalAutocorrect.Windows.Input.EnterGate.Diagnose = Diagnose;   // D154: numbers only
         // D216: how long the user's keys ever wait behind the app (a hold for a fix, Enter for a fix): numbers only.
-        GlobalAutocorrect.Windows.Input.EnterGate.Measured = (n, ms) => _counters.Timings.Record(n, ms);
-        GlobalAutocorrect.Windows.Input.KeyHold.Measured = (n, ms) => _counters.Timings.Record(n, ms);
+        GlobalAutocorrect.Windows.Input.EnterGate.Measured = (n, ms) => { _counters.Timings.Record(n, ms); NoteLag(n, ms); };
+        GlobalAutocorrect.Windows.Input.KeyHold.Measured = (n, ms) => { _counters.Timings.Record(n, ms); NoteLag(n, ms); };
         // D166: suggestions wait on the model (up to Predict.ModelTimeoutMs) and UI Automation calls block too; with the
         // pool's default of one thread per core, a burst of them left timers and other work waiting seconds for a thread
         // (the pool adds about one a second). A floor of 32 threads keeps them answered at once.
