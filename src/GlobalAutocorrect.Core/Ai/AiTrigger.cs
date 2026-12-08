@@ -44,7 +44,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         // Too few words to tell ("Vale, ok."), in a field that was being written in Spanish: still Spanish.
         if (lang is null && LanguageGuess.EnglishWords(part) == 0 && Remembered?.Invoke() is { } remembered) lang = remembered;
         if (lang is null) return (from, "en");
-        return lang == "es" && SpanishRules is not null && Learning.Tunables.LangCorrectSpanish.On ? (from, "es") : null;
+        return lang == "es" && SpanishRules is not null && Learning.Tunables.LangCorrectSpanish.On && options.CorrectSpanish ? (from, "es") : null;
     }
 
     private Pending? _pending;

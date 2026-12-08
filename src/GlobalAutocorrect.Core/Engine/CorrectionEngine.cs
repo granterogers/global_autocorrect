@@ -364,17 +364,37 @@ public sealed class CorrectionEngine
     private string _fieldId = "";
     private long _fieldLookedAt = -1;
 
+    // D234: the program the field belongs to ("" when not known), for the language it was last written in.
+    private string _appKey = "";
+
+    /// <summary>
+    /// D220: the language the field was last written in. D234 (user: "often I'm in WhatsApp typing Spanish and it's not
+    /// detected"): else the language last written in the same program, for longer. A chat app's message box comes back
+    /// as a new field after each message is sent, so the field alone forgot the language at every message, and a short
+    /// message's first words ("Si", "Jaja") were too few to tell.
+    /// </summary>
     private string? Remembered()
     {
+        long now = _d.Clock.NowMs;
         double minutes = Learning.Tunables.LangRememberMinutes.Value;
-        return minutes > 0 && _languages.TryGetValue(_fieldId, out var r) && _d.Clock.NowMs - r.AtMs <= minutes * 60_000 ? r.Lang : null;
+        if (minutes > 0 && _languages.TryGetValue(_fieldId, out var r) && now - r.AtMs <= minutes * 60_000) return r.Lang;
+        double appMinutes = Learning.Tunables.LangAppRememberMinutes.Value;
+        return appMinutes > 0 && _appKey.Length > 0 && _languages.TryGetValue(AppKey, out var a) && now - a.AtMs <= appMinutes * 60_000 ? a.Lang : null;
     }
+
+    private string AppKey => "app:" + _appKey;
 
     private void Remember(string? lang)
     {
-        if (lang is null) { _languages.Remove(_fieldId); return; }
+        if (lang is null)
+        {
+            _languages.Remove(_fieldId);
+            if (_appKey.Length > 0) _languages.Remove(AppKey);
+            return;
+        }
         _languages[_fieldId] = (lang, _d.Clock.NowMs);
-        if (_languages.Count > 64) _languages.Remove(_languages.MinBy(kv => kv.Value.AtMs).Key);
+        if (_appKey.Length > 0) _languages[AppKey] = (lang, _d.Clock.NowMs);
+        while (_languages.Count > 64) _languages.Remove(_languages.MinBy(kv => kv.Value.AtMs).Key);
     }
 
     /// <summary>D220: after each word, what its paragraph or sentence says about the field's language.</summary>
@@ -398,6 +418,7 @@ public sealed class CorrectionEngine
         if (Learning.Tunables.LangRememberMinutes.Value <= 0 && !Learning.Tunables.LangFieldContext.On) return;
         if (Target.ReadWindow() is not { CaretKnown: true } w) return;
         _fieldId = w.TargetId ?? "";
+        _appKey = Target.AppName ?? "";   // D234
         if (!Learning.Tunables.LangFieldContext.On) return;
         string before = TextNorm.Normalise(w.Before), typed = Session.Typed;
         if (before.EndsWith(typed, StringComparison.Ordinal)) before = before[..^typed.Length];
@@ -504,10 +525,13 @@ public sealed class CorrectionEngine
     /// sees its sentence (stress run 102: "Oliiver," after a Spanish message stayed as typed; "aor", meant "or", on an English
     /// line after a mixed one became Spanish "por").
     /// </summary>
+    /// <summary>D220, D234: Spanish is corrected as Spanish: the brain allows it and the user has added Spanish.</summary>
+    private bool CorrectsSpanish => Learning.Tunables.LangCorrectSpanish.On && _o.CorrectSpanish;
+
     private string? WordFixFor(FinishedWord fw, string? lang) => lang switch
     {
         null => InstantFixFor(fw, _instant),
-        "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On =>
+        "es" when _instantEs is not null && CorrectsSpanish =>
             OnlyRemembered(fw) ? null : InstantFixFor(fw, _instantEs),
         _ => null,
     };
@@ -552,7 +576,7 @@ public sealed class CorrectionEngine
         _aheadFix = Session.WordAtEnd() is { } fw && LanguageAt(fw) switch
         {
             null => RawFix(fw, _instant),
-            "es" when _instantEs is not null && Learning.Tunables.LangCorrectSpanish.On => OnlyRemembered(fw) ? null : RawFix(fw, _instantEs),
+            "es" when _instantEs is not null && CorrectsSpanish => OnlyRemembered(fw) ? null : RawFix(fw, _instantEs),
             _ => null,
         } is not null;
         return _aheadFix;

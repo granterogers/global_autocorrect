@@ -153,6 +153,12 @@ public static class WordLists
         "puede", "puedo", "hacer", "del", "al", "le", "se", "su", "muchas", "bien", "aquí", "aqui", "ahora", "mañana",
         "manana", "hoy", "ayer", "necesito", "quiero", "vamos", "llamar", "correo", "tambien", "pues", "cómo",
         "estás", "vemos", "siento", "enviarme", "informe", "listo", "oficina", "reunión", "reunion", "ir",
+        // D234 (user: WhatsApp Spanish not detected): the short words chat messages are made of.
+        "si", "sí", "q", "xq", "pq", "porq", "tb", "tmb", "jaja", "jajaja", "jajajaja", "jeje", "porfa", "vale", "dale",
+        "claro", "guay", "tranqui", "oye", "bueno", "buena", "hora", "voy", "vas", "eres", "tienes", "quieres", "puedes",
+        "sabes", "creo", "luego", "chao", "besos", "besitos", "abrazo", "abrazos", "cariño", "ahorita", "después",
+        "despues", "cuánto", "cuanto", "dónde", "verdad", "mejor", "igual", "perfecto", "genial", "salgo", "llego",
+        "vienes", "tal", "vez", "hace", "mira", "espera", "ahí", "ahi", "allá", "alla", "acá", "aca", "entonces",
     ]);
 
     public static readonly WordList French = Define("Lang.French", "D116, D213: common French words that are not English ones (a sentence full of them gets no fixes)", [

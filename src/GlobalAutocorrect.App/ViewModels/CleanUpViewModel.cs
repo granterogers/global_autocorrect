@@ -29,6 +29,7 @@ public sealed partial class CleanUpViewModel : ObservableObject
     [ObservableProperty] private bool _fixWholeParagraph = true;
     [ObservableProperty] private bool _lookBackWhenPaused = true;
     [ObservableProperty] private int _idleUnloadMinutes = 15;
+    [ObservableProperty] private bool _correctSpanish;
 
     /// <summary>D52: when the AI model is unloaded after you stop typing, freeing about 4 GB of memory.</summary>
     public IReadOnlyList<int> IdleUnloadChoices { get; } = [5, 15, 30, 60];
@@ -92,6 +93,16 @@ public sealed partial class CleanUpViewModel : ObservableObject
         if (!_loading) _settings.Update(_settings.Settings with { IdleUnloadMinutes = value });
     }
 
+    /// <summary>D234: Spanish added to, or taken off, the languages corrected. English is always corrected.</summary>
+    partial void OnCorrectSpanishChanged(bool value)
+    {
+        if (_loading) return;
+        var langs = (_settings.Settings.Languages ?? ["en"]).Where(l => l != "es").ToList();
+        if (!langs.Contains("en")) langs.Insert(0, "en");
+        if (value) langs.Add("es");
+        _settings.Update(_settings.Settings with { Languages = langs });
+    }
+
     partial void OnUnderlineEnabledChanged(bool value)
     {
         if (!_loading) _settings.Update(_settings.Settings with { UnderlineEnabled = value });
@@ -115,6 +126,7 @@ public sealed partial class CleanUpViewModel : ObservableObject
             FixWholeParagraph = s.FixWholeParagraph;
             LookBackWhenPaused = s.LookBackWhenPaused;
             IdleUnloadMinutes = IdleUnloadChoices.Contains(s.IdleUnloadMinutes) ? s.IdleUnloadMinutes : 15;
+            CorrectSpanish = s.Corrects("es");
             LoadModels(s.Model);
         }
         finally { _loading = false; }

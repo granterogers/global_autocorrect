@@ -34,6 +34,13 @@ public sealed record EngineOptions
     /// <summary>D43: correct the whole current paragraph, not only what was typed since the last click or paste.</summary>
     public bool FixWholeParagraph { get; init; } = true;
 
+    /// <summary>
+    /// D234, user: "the default is only English, and if we want to add a language, that we do through settings": Spanish
+    /// is corrected as Spanish only when the user has added it under Settings, Clean-up, Languages. Off, Spanish is still
+    /// recognised and left as typed (D116). Settings default to English only; the engine's own default keeps it on.
+    /// </summary>
+    public bool CorrectSpanish { get; init; } = true;
+
     /// <summary>D39: how many line breaks typed since a word a fix may still cross to reach it.</summary>
     public int MaxLineBreaksCrossed { get; init; } = 8;
 

@@ -86,6 +86,34 @@
             <ui:ToggleSwitch IsChecked="{Binding LookBackWhenPaused, Mode=TwoWay}" AutomationProperties.Name="Look back when you pause" />
         </ui:CardControl>
 
+        <!-- Languages (D234) -->
+        <Border Style="{StaticResource CardBorder}" Margin="0,0,0,8" Padding="16,14,16,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ui:SymbolIcon Symbol="LocalLanguage24" Style="{StaticResource CardIcon}" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Languages" />
+                        <TextBlock Style="{StaticResource RowCaption}" TextWrapping="Wrap" Text="English is always corrected. Text in any other language is recognised and left as you typed it, unless you add that language here." />
+                    </StackPanel>
+                </Grid>
+                <Grid Margin="36,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TextBody}" FontWeight="SemiBold" Text="Spanish" />
+                        <TextBlock Style="{StaticResource RowCaption}" TextWrapping="Wrap" Text="Corrects Spanish as Spanish, accents included. Nothing to download: it comes with the app and uses about 60 MB more memory once you type Spanish." />
+                    </StackPanel>
+                    <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding CorrectSpanish, Mode=TwoWay}" AutomationProperties.Name="Correct Spanish" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
         <!-- Underline -->
         <ui:CardControl Margin="0,0,0,8" Background="{DynamicResource SurfaceCardBrush}" BorderBrush="{DynamicResource BorderSoftBrush}" CornerRadius="8" Icon="{ui:SymbolIcon TextUnderline24}">
             <ui:CardControl.Header>

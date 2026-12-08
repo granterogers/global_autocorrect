@@ -42,9 +42,21 @@ public sealed record AppSettings
     public string? UpdateNotifiedVersion { get; init; }            // D58: the tray says so once per version
     public bool FirstRunDone { get; init; }
 
+    /// <summary>
+    /// D234: the languages corrected, as codes ("en", "es"). English always; the others are added on the Clean-up page.
+    /// Text in a language not listed is recognised and left as typed (D116). Default: English only (user's request).
+    /// </summary>
+    public List<string> Languages { get; init; } = ["en"];
+
+    /// <summary>D234: the languages this app can correct, beyond English, with the name shown in Settings.</summary>
+    public static IReadOnlyList<(string Code, string Name)> AddableLanguages { get; } = [("es", "Spanish")];
+
+    public bool Corrects(string code) => code == "en" || (Languages?.Contains(code) ?? false);
+
     public EngineOptions ToEngineOptions(EngineOptions tuned) => tuned with
     {
         PauseMs = Math.Clamp(PauseMs, 300, 2000),
+        CorrectSpanish = Corrects("es") && tuned.CorrectSpanish,   // D234
         FixWholeParagraph = Boldness != Boldness.Cautious && FixWholeParagraph && tuned.FixWholeParagraph,   // D43, D52
         RevisitAfterMs = Boldness == Boldness.Cautious || !LookBackWhenPaused ? 0 : tuned.RevisitAfterMs,   // D49, D52
         Rules = tuned.Rules with

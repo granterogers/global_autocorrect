@@ -98,6 +98,7 @@ Switches are 1 (on) or 0 (off).
 | `Lang.SpanishDictionary` | 1 | 0–1 | D220: a word the Spanish dictionary has and the English one hasn't counts as Spanish (Spanish typed without accents, less common words) |
 | `Lang.CorrectSpanish` | 1 | 0–1 | D220, user: "perhaps even include Spanish correction": Spanish is corrected as Spanish (Spanish dictionary, Spanish prompt); 0 = left as typed, as before |
 | `Lang.RememberMinutes` | 10 | 0–240 | D220: a field that was last written in another language stays in it this long, until a sentence reads as English (the first words of a sentence are too few to tell); 0 = off |
+| `Lang.AppRememberMinutes` | 60 | 0–480 | D234, user: "often I'm in WhatsApp typing Spanish and it's not detected": a program last written in another language stays in it this long for a new field (a chat app's box is a new field after each message), until a sentence reads as English; 0 = off |
 | `Lang.SpanishWordGuard` | 1 | 0–1 | D220: a word of three letters or more that is Spanish, not English, is left for the AI while its sentence has no English word yet ("Bueno" became "Been", "Oye" "One") |
 | `Lang.FieldContext` | 1 | 0–1 | D220: at the first word typed in a field, the text already above the caret says which language it is in (a reply under a Spanish message) |
 
@@ -205,7 +206,7 @@ Under `"words"`, by list name: `{ "add": [...], "remove": [...] }`. Added entrie
 | `Sentence.Abbreviations` | words | 26 | 4.4.a: words whose full stop doesn't end a sentence (for the AI's context) |
 | `Tidy.Abbreviations` | words | 34 | D55: words after which the next word doesn't get a sentence capital |
 | `Lang.English` | words | 88 | D116: common English words that make a sentence English (other languages get no fixes) |
-| `Lang.Spanish` | words | 130 | D116, D213: common Spanish words that are not English ones (a sentence full of them gets no fixes) |
+| `Lang.Spanish` | words | 193 | D116, D213: common Spanish words that are not English ones (a sentence full of them gets no fixes) |
 | `Lang.French` | words | 71 | D116, D213: common French words that are not English ones (a sentence full of them gets no fixes) |
 | `Lang.Portuguese` | words | 41 | D116, D213: common Portuguese words that are not English ones (a sentence full of them gets no fixes) |
 | `Lang.Italian` | words | 70 | D116, D213: common Italian words that are not English ones (a sentence full of them gets no fixes) |
