@@ -91,6 +91,7 @@ Switches are 1 (on) or 0 (off).
 | Name | Default | Range | What it does |
 |---|---|---|---|
 | `Instant.ShortPickMaxLength` | 2 | 0–5 | D140: an instant fix that shortens a word to this many letters or fewer is left to the AI |
+| `Lang.SpanishOnDemand` | 1 | 0–1 | D231: the Spanish suggester (about 150 MB of the process) loads when Spanish is first corrected, not at start: most users never type Spanish (0 = at start) |
 | `Lang.ShortLineWords` | 5 | 0–20 | D145: a line this short with one foreign word and no English one reads as foreign |
 | `Lang.ForeignRatio` | 1.5 | 1–5 | D116: foreign words needed per English word |
 | `Lang.SentenceCheck` | 1 | 0–1 | D213: the instant layer leaves a word alone when its own sentence reads as another language, not only its line ("Ich bin heute im Büro." after English on one line: "im" became "I'm") |

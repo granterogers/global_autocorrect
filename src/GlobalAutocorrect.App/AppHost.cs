@@ -238,7 +238,11 @@ public sealed class AppHost : IAsyncDisposable
         Settings = _store.Load();
         Dictionary.AutoLearnEnabled = Settings.AutoLearnWords;
 
-        var spanish = Task.Run(() => (HunspellSpellChecker.SpanishFromAssets(AssetsDir), SymSpellSuggester.SpanishFromAssets(AssetsDir)));   // D220, alongside
+        // D220, alongside. D231: the Spanish suggester (most of Spanish's memory) loads when Spanish is first corrected.
+        var spanish = Task.Run(() => (HunspellSpellChecker.SpanishFromAssets(AssetsDir),
+            Core.Learning.Tunables.LangSpanishOnDemand.On
+                ? (File.Exists(Path.Combine(AssetsDir, "freq_es.txt")) ? new LazySuggester(() => SymSpellSuggester.SpanishFromAssets(AssetsDir), Diagnose) : null)
+                : (ISuggester?)SymSpellSuggester.SpanishFromAssets(AssetsDir)));
         _speller = HunspellSpellChecker.FromAssets(AssetsDir);
         _suggester = SymSpellSuggester.FromAssets(AssetsDir);
         try { (_spellerEs, _suggesterEs) = await spanish; }
