@@ -155,7 +155,10 @@ Switches are 1 (on) or 0 (off).
 
 | Name | Default | Range | What it does |
 |---|---|---|---|
-| `Update.IdleMinutes` | 10 | 2–60 | D131/D174: a found update installs by itself after this long without keyboard or mouse (or at once when the PC is locked) |
+| `Update.IdleMinutes` | 3 | 2–60 | D131/D174: a found update installs by itself after this long without keyboard or mouse (or at once when the PC is locked). D233: 3 (was 10) |
+| `Update.CheckMinutes` | 30 | 10–1440 | D233: how often GitHub is asked for a newer release (was every hour) |
+| `Update.OverdueHours` | 4 | 1–48 | D233: an update waiting this long for idle minutes installs at a shorter break instead (Update.OverdueIdleSeconds) |
+| `Update.OverdueIdleSeconds` | 60 | 15–600 | D233: the break an overdue update installs in (no keyboard or mouse this long) |
 
 ## Engine timings (a new engine is built when one changes)
 

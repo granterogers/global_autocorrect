@@ -167,7 +167,10 @@ public static class Tunables
     public static readonly Tunable TidySentenceStart = Define("Tidy.SentenceStart", 1, 0, 1, "D55: a sentence's first word gets its capital");
 
     // ---- Updates (D131, D174) ----
-    public static readonly Tunable UpdateIdleMinutes = Define("Update.IdleMinutes", 10, 2, 60, "D131/D174: a found update installs by itself after this long without keyboard or mouse (or at once when the PC is locked)");
+    public static readonly Tunable UpdateIdleMinutes = Define("Update.IdleMinutes", 3, 2, 60, "D131/D174: a found update installs by itself after this long without keyboard or mouse (or at once when the PC is locked). D233: 3 (was 10)");
+    public static readonly Tunable UpdateCheckMinutes = Define("Update.CheckMinutes", 30, 10, 1440, "D233: how often GitHub is asked for a newer release (was every hour)");
+    public static readonly Tunable UpdateOverdueHours = Define("Update.OverdueHours", 4, 1, 48, "D233: an update waiting this long for idle minutes installs at a shorter break instead (Update.OverdueIdleSeconds)");
+    public static readonly Tunable UpdateOverdueIdleSeconds = Define("Update.OverdueIdleSeconds", 60, 15, 600, "D233: the break an overdue update installs in (no keyboard or mouse this long)");
 
     /// <summary>Every value, by name.</summary>
     public static IReadOnlyCollection<Tunable> All => ByName.Values;

@@ -260,7 +260,7 @@ Every check prints OK, or explains the fix in plain language.
 
 ### Updates
 
-Once an hour it asks GitHub whether a newer version has been released. When there is one, it downloads it, checks it against the checksum published with the release (and refuses if that doesn't match or is missing), and installs it **by itself after 10 minutes away from the keyboard, or as soon as you lock your PC**, so it never interrupts your typing. The app closes, is replaced and starts again in a few seconds. You can also install straight away from **Settings › About**, and turn off **Check for updates** there to stop the checks.
+Every 30 minutes it asks GitHub whether a newer version has been released. When there is one, it downloads it, checks it against the checksum published with the release (and refuses if that doesn't match or is missing), and installs it **by itself, silently, after 3 minutes away from the keyboard, or as soon as you lock your PC** (one that has waited 4 hours goes in at the next one-minute break), so it never interrupts your typing. The app closes, is replaced and starts again in a few seconds. You can also install straight away from **Settings › About**, and turn off **Check for updates** there to stop the checks.
 
 Separately, every running copy downloads the latest brain file within 15 minutes. That's how most correction improvements arrive: no new version, no restart.
 

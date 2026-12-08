@@ -25,12 +25,13 @@ public sealed class UpdateMonitor(
     Action<string> notify,
     Action<Action>? onUi = null,
     Func<TimeSpan>? idleFor = null,
-    Action<string>? runInstallerQuietly = null) : IUpdateService, IDisposable
+    Action<string>? runInstallerQuietly = null,
+    Func<DateTime>? utcNow = null) : IUpdateService, IDisposable
 {
     public static TimeSpan FirstCheckAfter { get; } = TimeSpan.FromSeconds(20);
 
-    /// <summary>D131: every hour (was once a day, D58), so a fix released on GitHub reaches this PC within the hour (then waits for 10 idle minutes).</summary>
-    public static TimeSpan CheckEvery { get; } = TimeSpan.FromHours(1);
+    /// <summary>D131: every hour (was once a day, D58). D233: every 30 minutes, a brain value.</summary>
+    public static TimeSpan CheckEvery => TimeSpan.FromMinutes(GlobalAutocorrect.Core.Learning.Tunables.UpdateCheckMinutes.Value);
 
     /// <summary>
     /// D131, user request "make things run as automatically as possible … ensure it doesn't interfere with my operation of
@@ -38,6 +39,17 @@ public sealed class UpdateMonitor(
     /// with no window. The app closes and starts again in a few seconds, while nobody is typing. D174: a brain value.
     /// </summary>
     public static TimeSpan IdleBeforeInstall => TimeSpan.FromMinutes(GlobalAutocorrect.Core.Learning.Tunables.UpdateIdleMinutes.Value);
+
+    /// <summary>
+    /// D233 (user: "The app should always update automatically ..and silently"): someone who types all day and never locks
+    /// the PC never gave an update its idle minutes. An update found this long ago installs at a shorter break instead
+    /// (<see cref="OverdueIdle"/>): the app is gone for a few seconds while it restarts, and nothing asks anything.
+    /// </summary>
+    public static TimeSpan OverdueAfter => TimeSpan.FromHours(GlobalAutocorrect.Core.Learning.Tunables.UpdateOverdueHours.Value);
+    public static TimeSpan OverdueIdle => TimeSpan.FromSeconds(GlobalAutocorrect.Core.Learning.Tunables.UpdateOverdueIdleSeconds.Value);
+
+    private DateTime? _foundAtUtc;
+    private DateTime Now => utcNow?.Invoke() ?? DateTime.UtcNow;
 
     /// <summary>D174: a found update installs by itself (the setting is on and there is a way to tell the PC is idle).</summary>
     private bool InstallsItself => idleFor is not null && settings.Settings.InstallUpdatesWhenIdle && settings.Settings.CheckForUpdates;
@@ -58,7 +70,8 @@ public sealed class UpdateMonitor(
     public void Start()
     {
         _timer = new Timer(_ => _ = CheckAsync(), null, FirstCheckAfter, CheckEvery);
-        if (idleFor is not null) _idleTimer = new Timer(_ => _ = InstallIfIdleAsync(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        // D233: every 15 s, so a one-minute break is seen (was every minute).
+        if (idleFor is not null) _idleTimer = new Timer(_ => _ = InstallIfIdleAsync(), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
     }
 
     /// <summary>D131: installs the update found, quietly, if the setting is on and the PC has been idle long enough.</summary>
@@ -67,7 +80,8 @@ public sealed class UpdateMonitor(
         try
         {
             if (_available is null || _installing || !InstallsItself) return;
-            if (idleFor!() < IdleBeforeInstall) return;
+            bool overdue = _foundAtUtc is { } at && Now - at >= OverdueAfter;   // D233
+            if (idleFor!() < (overdue ? OverdueIdle : IdleBeforeInstall)) return;
             await InstallAsync(quietly: true).ConfigureAwait(false);
         }
         catch (Exception e) when (e is not OutOfMemoryException) { }   // never crash the app from the background
@@ -97,6 +111,7 @@ public sealed class UpdateMonitor(
         {
             var found = await check(_stop.Token).ConfigureAwait(false);
             if (found is null) return;   // nothing newer, or offline: keep what an earlier check found
+            if (_available is null) _foundAtUtc = Now;   // D233: how long an update has been waiting
             _available = found;
             Changed?.Invoke();
             string v = found.Version.ToString();

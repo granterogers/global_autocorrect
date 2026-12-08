@@ -131,6 +131,33 @@ public class UpdateTests
     }
 
     [Fact]
+    public async Task R13_3_D233_AnUpdateWaitingHoursInstallsAtAOneMinuteBreak()
+    {
+        using var s = new FakeServices();
+        var quiet = new List<string>();
+        var idle = TimeSpan.FromSeconds(70);   // the user types all day: breaks of a minute or so, never three
+        var now = new DateTime(2026, 12, 8, 9, 0, 0, DateTimeKind.Utc);
+        using var m = new UpdateMonitor(s,
+            _ => Task.FromResult<AvailableUpdate?>(Rc2),
+            (_, _) => Task.FromResult("C:\\temp\\update"),
+            _ => { }, _ => { }, null, () => idle, quiet.Add, () => now);
+        await m.CheckAsync();
+        await m.InstallIfIdleAsync();
+        Assert.Empty(quiet);                          // just found: waits for the usual idle minutes
+        now = now.AddHours(3);
+        await m.CheckAsync();                         // found again: still counted from the first time
+        await m.InstallIfIdleAsync();
+        Assert.Empty(quiet);
+        now = now.AddHours(1);
+        idle = TimeSpan.FromSeconds(20);
+        await m.InstallIfIdleAsync();                 // overdue, but the user is typing
+        Assert.Empty(quiet);
+        idle = TimeSpan.FromSeconds(70);
+        await m.InstallIfIdleAsync();                 // overdue and a minute's break: now, with no window
+        Assert.Equal(["C:\\temp\\update"], quiet);
+    }
+
+    [Fact]
     public async Task R13_3_D174_AnUpdateThatInstallsItselfIsNotAnnouncedAndInstallsWhenThePcIsLocked()
     {
         using var s = new FakeServices();
