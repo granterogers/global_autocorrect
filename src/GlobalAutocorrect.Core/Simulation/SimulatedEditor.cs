@@ -190,8 +190,12 @@ public sealed class SimulatedEditor(IClock clock, string id = "sim-1") : ITextTa
         return new TextWindow(TargetStatus.Ok, Id, before, after);
     }
 
+    /// <summary>D229: how many times the field was read (the cost a real browser pays on each).</summary>
+    public int Reads { get; private set; }
+
     public TextWindow ReadWindow()
     {
+        Reads++;
         if (FailNextReads > 0) { FailNextReads--; return TextWindow.Unavailable(TargetStatus.Unavailable, Id); }
         if (!CaretKnown) return TextWindow.Unavailable(TargetStatus.CaretUnknown, Id);
         if (LagNextReads > 0 && Caret >= 2)

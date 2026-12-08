@@ -49,6 +49,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
 
     private Pending? _pending;
     private int _pendingShift;   // D45: own fixes written earlier in the text since the request went out
+    private int _pendingStaleFrom = int.MaxValue;   // D229: the answer's positions from here on moved (context offsets)
 
     /// <summary>
     /// D45: one of our fixes was written at [<paramref name="start"/>, <paramref name="end"/>) while a request is out.
@@ -57,8 +58,13 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
     /// </summary>
     public void NoteOwnEdit(int start, int end, int replacementLength)
     {
-        if (_pending is not null && end <= _pending.ContextStartInTyped + _pendingShift)
-            _pendingShift += replacementLength - (end - start);
+        if (_pending is null) return;
+        int ctxAt = _pending.ContextStartInTyped + _pendingShift;
+        if (end <= ctxAt) _pendingShift += replacementLength - (end - start);
+        // D229 (stress fuzzer, seed 10866: "laee!" became "laet!"): a fix of ours written inside the text a request is out
+        // for moves everything after it, so the answer's positions from there on no longer fit. A one-letter fix still
+        // "matched" at its old place, one letter off. Its edits from that point are not written; the text is asked again.
+        else if (start < ctxAt + _pending.Context.Length) _pendingStaleFrom = Math.Min(_pendingStaleFrom, Math.Max(0, start - ctxAt));
     }
     private long _lastTriggerSeq = -1;
     private bool _rerun;
@@ -111,7 +117,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
             if (SendablePart(ctx) is not { Language: "en" } part) continue;   // D220: the sentence before in another language
             ctxStart += part.From; ctx = ctx[part.From..];
             counters.AiRequest();
-            _pendingShift = 0;
+            _pendingShift = 0; _pendingStaleFrom = int.MaxValue;
             _pending = new Pending(llm.CleanAsync(ctx, CancellationToken.None), clock.NowMs, ctx, ctxStart, session.Generation, session.LastKeySeq,
                 KeyAtMs: -1);   // D64: a look-back, seconds after the last key by design: not a wait the user feels
             return true;
@@ -201,7 +207,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         ctx = ctx[part.From..];
         if (ctx.Trim().Length < 3) return;
         counters.AiRequest();
-        _pendingShift = 0;
+        _pendingShift = 0; _pendingStaleFrom = int.MaxValue;
         _pending = new Pending(llm.CleanAsync(ctx, part.Language, CancellationToken.None), clock.NowMs, ctx, 0, oldGeneration, -1, clock.NowMs) { Language = part.Language };
     }
 
@@ -257,7 +263,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         if (ctx.Trim().Length == 0) return;
 
         counters.AiRequest();
-        _pendingShift = 0;
+        _pendingShift = 0; _pendingStaleFrom = int.MaxValue;
         _pending = new Pending(llm.CleanAsync(ctx, part.Language, CancellationToken.None), clock.NowMs, ctx, ctxStart - typedStart,
             session.Generation, session.LastKeySeq, session.LastKeyAtMs) { Language = part.Language };
     }
@@ -313,9 +319,11 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         var verdicts = RulesFor(p).Filter(p.Context, cleaned, WordDiff.Compute(p.Context, cleaned));
         counters.Rejected(verdicts.Verdicts.Count(v => !v.Accepted));
         var writes = new List<PendingWrite>();
+        int staleFrom = _pendingStaleFrom;
         foreach (var e in verdicts.Accepted)
         {
             if (!EditInRequestLanguage(p, e)) continue;   // D116: a sentence in another language
+            if (e.End > staleFrom || e.Start >= staleFrom) { rerun = true; continue; }   // D229: moved since: asked again
             int s = p.ContextStartInTyped + _pendingShift + e.Start, en = p.ContextStartInTyped + _pendingShift + e.End;
             if (s < 0) continue;   // D5: outside what the user typed this session
             writes.Add(new PendingWrite(Layer.Ai, p.Generation, s, en, p.Context[e.Start..e.End], KeepTypedCapital(p.Context, e), clock.NowMs, p.KeySeq, e.OriginalWords)
@@ -342,6 +350,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
             {
                 int s = p.ContextStartInTyped + _pendingShift + f.Start;
                 if (s < 0) continue;   // D5
+                if (f.End > staleFrom || f.Start >= staleFrom) { rerun = true; continue; }   // D229
                 writes.Add(new PendingWrite(Layer.Ai, p.Generation, s, p.ContextStartInTyped + _pendingShift + f.End, f.Original, f.Replacement, clock.NowMs, p.KeySeq, [f.Original]) { KeyAtMs = p.KeyAtMs });
             }
         }

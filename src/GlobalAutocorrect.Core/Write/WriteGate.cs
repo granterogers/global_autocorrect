@@ -133,6 +133,7 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
     public sealed record Orphan(Layer Layer, string Original, string Replacement, string Before, string After, long CreatedAtMs, IReadOnlyList<string> Words);
 
     private readonly List<Orphan> _orphans = [];
+    private long _rescueSeq = long.MinValue, _rescueAtMs = long.MinValue;
     private const int OrphanContext = 40;
 
     /// <summary>
@@ -185,6 +186,11 @@ public sealed class WriteGate(EngineOptions options, IClock clock, IKeyMonitor k
             return true;
         });
         if (_orphans.Count == 0 || _queue.Count > 0 || keys.ModifierHeld || now - keys.LastKeyAtMs < options.LongFixQuietMs) return;
+        // D229 (GitHub's nightly: 7-8% of a core at rest in browser editors after a click, nothing in the log): a kept fix
+        // not found in the field was looked for again on every 25 ms tick, a whole-field read each time, until its deadline
+        // (a minute). With no new key the field rarely changes: look again only after a key or every Write.RescueEveryMs.
+        if (keys.LatestKeySeq == _rescueSeq && now - _rescueAtMs < Learning.Tunables.WriteRescueEveryMs.Int) return;
+        _rescueSeq = keys.LatestKeySeq; _rescueAtMs = now;
         var win = target.ReadWindow();
         if (!win.CaretKnown || IsDesynced(win.TargetId)) return;
         string f = TextNorm.Normalise(win.Before);

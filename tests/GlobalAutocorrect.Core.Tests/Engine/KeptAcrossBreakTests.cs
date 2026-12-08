@@ -68,4 +68,20 @@ public sealed class KeptAcrossBreakTests
         }
         finally { Tunables.Apply(null); }
     }
+
+    [Fact]
+    public void R10_2_D229_AKeptFixNotFoundIsNotLookedForOnEveryTick()
+    {
+        var h = Make();
+        h.Type("we have fiished the report and will send it", 60);
+        h.Engine.OnInput(h.Ed.MoveCaret(-4));
+        h.Engine.Tick();
+        h.Ed.Text = h.Ed.Text.Replace("fiished", "done"); h.Ed.Caret = h.Ed.Text.Length;   // the kept fix can't be found
+        h.Engine.OnInput(h.Ed.MoveCaret(0));
+        h.Wait(3000);   // let the answer come back and the pause begin
+        int before = h.Ed.Reads;
+        h.Wait(10_000);   // ten idle seconds: 400 ticks
+        Assert.True(h.Ed.Reads - before <= 15, $"{h.Ed.Reads - before} field reads in 10 s at rest");
+        Assert.Equal("we have done the report and will send it", h.Text);
+    }
 }

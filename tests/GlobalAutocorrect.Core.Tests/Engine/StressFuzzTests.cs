@@ -135,6 +135,11 @@ public sealed class StressFuzzTests
             // Half the sessions like a browser (fixes placed through UI Automation, D122), half like a desktop editor (arrows).
             Browser = _r.Next(2) == 0;
             _h.Ed.CanPlaceCaret = Browser;
+            if (Environment.GetEnvironmentVariable("GA_STRESS_TRACE") == "1")
+            {
+                _h.Engine.Corrected += n => Console.Error.WriteLine($"TRACE write {n.Layer} dist={n.CaretDistance} '{n.Original}'->'{n.Replacement}' field-tail='{Show(_h.Ed.Text[Math.Max(0, _h.Ed.Text.Length - 30)..])}' typed-tail='{Show(_h.Engine.Session.Typed[Math.Max(0, _h.Engine.Session.Length - 30)..])}'");
+                _h.Engine.WriteDropped += (layer, reason) => Console.Error.WriteLine($"TRACE dropped {layer} {reason}");
+            }
             _h.Engine.WriteDropped += (layer, reason) => { string k = $"{layer}:{reason.Split(' ')[0]}"; Dropped[k] = Dropped.GetValueOrDefault(k) + 1; };
         }
 
@@ -416,7 +421,8 @@ public sealed class StressFuzzTests
         var dropped = new Dictionary<string, int>();
         var counts = new Dictionary<string, long>();
         var micros = new List<double>();
-        for (int seed = 1; seed <= sessions; seed++)
+        int from = int.TryParse(Environment.GetEnvironmentVariable("GA_STRESS_FROM"), out var fromSeed) ? fromSeed : 1;   // replay one seed
+        for (int seed = from; seed < from + sessions; seed++)
         {
             var s = new Session(seed);
             s.Play();
@@ -443,5 +449,18 @@ public sealed class StressFuzzTests
         Assert.True(P(0.99) < 2000, $"the engine took {P(0.99):0} us per key at the 99th percentile (budget 2,000 us): {perKey}");
         Assert.True(failed == 0, $"{failed} of {sessions} sessions damaged the text (fixed by kind: {score}), {kinds.Count} kinds:\n" +
             string.Join("\n", kinds.OrderByDescending(k => k.Value.Count).Take(10).Select(k => $"[{k.Value.Count}x] {k.Value.Example}")));
+    }
+
+    /// <summary>
+    /// D229 (nightly fuzz, seed 10866: "laee!" became "laet!"): an answer came back after our fix for "willl" had shortened
+    /// the text it was asked about, and its one-letter fix went in one letter late. Seeds that once damaged the text.
+    /// </summary>
+    [Theory]
+    [InlineData(10866)]
+    public void R4_D229_AFixWrittenInsideAnAskedTextMovesNoOtherFix(int seed)
+    {
+        var s = new Session(seed);
+        s.Play();
+        Assert.True(s.Problems.Count == 0, $"seed {seed}: {string.Join("; ", s.Problems)}\n    ops: {s.Ops}\n    field: {s.Text}");
     }
 }

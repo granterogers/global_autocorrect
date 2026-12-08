@@ -82,6 +82,8 @@ public sealed class RealTypingTests
     {
         public int Looked, Tabbed, Kept, TakenBack, MarksAfter, Unclear, Escaped, LookedBack, Retyped;
         public int Clicked, Undid, Pasted, Redone, Reselected;   // D226
+        /// <summary>D229: false where the field read ends above more text (the email page's signature).</summary>
+        public bool EndIsField { get; init; } = true;
         public volatile int Line, At;   // where the typist is, for a stuck run's report
     }
 
@@ -284,7 +286,7 @@ public sealed class RealTypingTests
         var misbehave = new Misbehaviour(seed);
         using var llm = new MockLlm(t => Adversary ? misbehave.Apply(Oracle(script, t)) : Oracle(script, t));
         using var app = new AppUnderTest(llm, prediction: Human, label: $"realtyping-{run}", seed: Human ? d => LearnPhrases(d, script) : null);
-        Eyes Look(Func<string>? read) => new(app.ProcessId, Human ? read : null);
+        Eyes Look(Func<string>? read) => new(app.ProcessId, Human ? read : null) { EndIsField = editor != "email" };
         Eyes eyes = Look(null);
         // D219 (sandbox: a run sat for 40 minutes and left nothing behind): a run still going after 8 minutes leaves a
         // screenshot, the app's state and where the typist is, whatever call it is stuck in.
@@ -623,7 +625,7 @@ public sealed class RealTypingTests
                 else Thread.Sleep(rnd.Next(45, 140));
                 if (ch == ' ' && rnd.Next(10) == 0) Thread.Sleep(rnd.Next(300, 900));   // a short think, never 1.5 s (4.6.b)
                 if (Chaos && ch == ' ' && habits.Next(14) == 0) Thread.Sleep(habits.Next(1600, 3000));   // a real pause mid-message
-                if (ch == ' ' && eyes?.Read is { } look) at = TripUp(eyes, look, script.Lines[l], at, l == 0, trips, rnd);   // D219, D226
+                if (ch == ' ' && eyes?.Read is { } look) at = TripUp(eyes, look, script.Lines[l], at, l == 0, eyes.EndIsField, trips, rnd);   // D219, D226
                 // D219: a person stops now and then when a sentence is done (to think, or read it over).
                 if (eyes is not null && ch == ' ' && at >= 2 && line[at - 1] is '.' or '!' or '?' && trips.Next(3) == 0) Thread.Sleep(trips.Next(900, 2600));
             }
@@ -726,7 +728,7 @@ public sealed class RealTypingTests
     /// left undone, as a person who pressed it means); paste the next word instead of typing it; and on the first line,
     /// select everything and type it again as it shows. Returns where typing goes on in the noisy line.
     /// </summary>
-    private static int TripUp(Eyes eyes, Func<string> read, (string Noisy, string Clean) line, int spaceAt, bool firstLine, Random trips, Random rnd)
+    private static int TripUp(Eyes eyes, Func<string> read, (string Noisy, string Clean) line, int spaceAt, bool firstLine, bool endIsField, Random trips, Random rnd)
     {
         int roll = trips.Next(40);
         // D228: the D226 trip-ups (click, Ctrl+Z, paste, select-all) are Stress v2.0's (GA_RT_CHAOS=1), not the release gate's.
@@ -745,7 +747,10 @@ public sealed class RealTypingTests
             int k = Math.Min(spaceAt - 2, trips.Next(3, 16));
             for (int i = 0; i < k; i++) Tap(0x25, rnd);   // Left
             Thread.Sleep(trips.Next(250, 800));
-            CtrlEnd(rnd);
+            // D229 (nightly: "The support teamlater."): the email page's field ends above its signature, which Ctrl+End
+            // goes past: there the typist comes back with as many Right presses.
+            if (endIsField) CtrlEnd(rnd);
+            else for (int i = 0; i < k; i++) Tap(0x27, rnd);
             eyes.LookedBack++;
         }
         else if (roll == 1 && wi < c.Length && c[wi] == word && word.All(char.IsLetter))
@@ -755,7 +760,7 @@ public sealed class RealTypingTests
             Desk.Type(word + " ", rnd.Next(60, 110));
             eyes.Retyped++;
         }
-        else if (roll == 2 && spaceAt >= 10)
+        else if (roll == 2 && spaceAt >= 10 && endIsField)
         {
             // A click a few letters back on the line, to look, then Ctrl+End: the caret moved by the mouse, not by keys.
             if (!AtEnd(out _) || CaretNow() is not { } caret || caret.Height <= 0) return spaceAt;
@@ -765,7 +770,7 @@ public sealed class RealTypingTests
             CtrlEnd(rnd);
             eyes.Clicked++;
         }
-        else if (roll == 3 && spaceAt >= 6)
+        else if (roll == 3 && spaceAt >= 6 && endIsField)
         {
             // Ctrl+Z: whatever the editor takes back (a fix, or some of the typing), then put back as it was.
             if (!AtEnd(out string before)) return spaceAt;

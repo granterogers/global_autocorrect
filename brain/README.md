@@ -128,6 +128,7 @@ Switches are 1 (on) or 0 (off).
 | `Read.BreakSelectionIsCaret` | 1 | 0–1 | D215: a selection holding no text, or only a line break, is the caret at its end: Chromium reports the caret that way at a paragraph's edge in TipTap/ProseMirror (Intercom), and the caret was taken as unknown |
 | `Place.TailWithoutLastBreak` | 0 | 0–1 | D201: off: a placed fix's tail also looked for without its last line break (Chromium leaves it out at an empty paragraph's start); the caret couldn't be brought back there safely |
 | `Write.SameScreenLine` | 1 | 0–1 | D213: where the brain keeps fixes on the caret's own line ("same-line"), a fix on a line the box wrapped counts as another line: Firefox takes one more arrow at a wrap |
+| `Write.RescueEveryMs` | 1000 | 100–10,000 | D229: with no new key, a kept fix (D207) not found in the field is looked for again only this often: each look reads the whole field |
 | `Write.KeepAcrossBreaks` | 1 | 0–1 | D207: an AI fix waiting when the typing session ends (a click, Ctrl+End, a paste) is kept and written at the next pause if the field still shows its text |
 | `Rules.KeepSymbols` | 1 | 0–1 | D209: a symbol the user typed (emoji, &, #, @, %, brackets, quote marks, currency; D213: a Tab) is never removed by a fix |
 | `Rules.KeepAccents` | 1 | 0–1 | D213: an accent the user typed is never taken away by a fix ("café" → "cafe") |
