@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "updated": "2026-12-07T19:36:00Z",
+  "updated": "2026-12-08T19:13:07Z",
   "apps": {
     "chatgpt": {
       "writes": 58.8,
@@ -101,7 +101,6 @@
   },
   "mistakes": {},
   "tuning": {
-    "ActiveTypingMs": 900,
     "WriteGapMs": 150,
     "Rules.MaxNormalisedDistance": 0.45,
     "Rules.MaxChangedWordRatio": 0.4,
