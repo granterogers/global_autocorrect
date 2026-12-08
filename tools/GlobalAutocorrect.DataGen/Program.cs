@@ -7,6 +7,8 @@ internal static class Program
           GlobalAutocorrect.DataGen noise --in <messages.jsonl> --out <noisy.jsonl> --seed <int>
           GlobalAutocorrect.DataGen split --noisy <noisy.jsonl> --garbled <garbled.jsonl> --seed <int> --holdout <int> --out <dir>
           GlobalAutocorrect.DataGen freq --words <words.txt> --assets <assetsDir> --out <freq_en_GB.txt> [--lang es]
+          GlobalAutocorrect.DataGen languages   (D235: the languages on offer)
+          GlobalAutocorrect.DataGen freq --words <words.txt> --dic <xx.dic> --aff <xx.aff> --out <freq.txt>   (D235: language packs)
           GlobalAutocorrect.DataGen ngram --sentences <sentences.txt> --assets <assetsDir> --out <ngram.bin> [--min-count <int>]
           GlobalAutocorrect.DataGen userstyle --tuning <tuning.jsonl> --out <userstyle.jsonl> --seed <int> --per-kind <int>
           GlobalAutocorrect.DataGen learning --local <apphealth.json> --pc <id> --dir <data/learning> --out <brain/brain.json>
@@ -16,7 +18,7 @@ internal static class Program
 
     private static int Main(string[] args)
     {
-        if (args.Length == 0 || args[0] is not ("noise" or "split" or "freq" or "ngram" or "userstyle" or "learning" or "brain-defaults" or "shapes"))
+        if (args.Length == 0 || args[0] is not ("noise" or "split" or "freq" or "languages" or "ngram" or "userstyle" or "learning" or "brain-defaults" or "shapes"))
         {
             Console.Error.WriteLine(Usage);
             return 2;
@@ -68,8 +70,18 @@ internal static class Program
                 if (!Has(opts, "local", "pc", "dir", "out")) return Fail();
                 Learning.Publish(opts["local"], opts["pc"], opts["dir"], opts["out"]);
             }
+            else if (args[0] == "languages")   // D235: the catalogue, one "code npm corpus" line each, for scripts/language-packs.sh
+            {
+                foreach (var l in GlobalAutocorrect.Core.Text.LanguageCatalogue.All) Console.WriteLine($"{l.Code} {l.Npm} {l.Corpus}");
+            }
             else if (args[0] == "freq")
             {
+                if (opts.ContainsKey("dic"))   // D235: a language pack's own dictionary
+                {
+                    if (!Has(opts, "words", "dic", "aff", "out")) return Fail();
+                    Commands.FreqFor(opts["words"], new GlobalAutocorrect.Core.Instant.HunspellSpellChecker(opts["dic"], opts["aff"], everydayWords: false), FreqTokenKind.AnyLetters, opts["out"], minCount: 3);
+                    return 0;
+                }
                 if (!Has(opts, "words", "assets", "out")) return Fail();
                 Commands.Freq(opts["words"], opts["assets"], opts["out"], opts.GetValueOrDefault("lang", "en"));   // D220: --lang es
             }

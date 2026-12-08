@@ -13,6 +13,8 @@ public sealed class AppHostServices(AppHost host) : ISettingsService, IStatusSou
     public AppSettings Settings => host.Settings;
     public PersonalDictionary Dictionary => host.Dictionary;
     public void Update(AppSettings settings) => host.UpdateSettings(settings);
+    public bool LanguageInstalled(string code) => host.LanguageInstalled(code);   // D235
+    public Task InstallLanguageAsync(string code, CancellationToken ct) => host.InstallLanguageAsync(code, ct);
 
     public bool Paused => host.Paused;
     public ServerState ModelState => host.ModelState;

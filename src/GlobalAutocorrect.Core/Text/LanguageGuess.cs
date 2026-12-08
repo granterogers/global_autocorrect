@@ -18,8 +18,7 @@ public static class LanguageGuess
         [Learning.WordLists.Spanish, Learning.WordLists.French, Learning.WordLists.Portuguese, Learning.WordLists.Italian, Learning.WordLists.German];
 
     /// <summary>A word of <paramref name="list"/>'s language that isn't an English word too ("a", "no", "me", "come" never count).</summary>
-    private static bool OtherWord(Learning.WordList list, string w) =>
-        list.Contains(w) && !English.Contains(w) && w is not ("a" or "no" or "me" or "come" or "son" or "pan" or "con" or "can" or "die");
+    private static bool OtherWord(Learning.WordList list, string w) => list.Contains(w) && !English.Contains(w) && !Excluded(w);
 
     /// <summary>Letters and marks English text never needs.</summary>
     private static bool ForeignMark(char c) => c is 'ñ' or 'Ñ' or '¿' or '¡' or 'ß' or 'ã' or 'õ' or 'ç' or 'à' or 'è' or 'ì' or 'ò'
@@ -28,6 +27,9 @@ public static class LanguageGuess
     /// <summary>D220: the language codes of <see cref="Others"/>, in the same order.</summary>
     private static readonly string[] Codes = ["es", "fr", "pt", "it", "de"];
 
+    /// <summary>D235: the code <see cref="Language"/> gives text in a language with no pack and no list (another script).</summary>
+    public const string Unknown = "xx";
+
     /// <summary>
     /// True when <paramref name="text"/> reads as a language other than English: another language's common words
     /// (or its letters, counted as one word each, at most three) clearly outnumber English ones, with at least two of them.
@@ -35,7 +37,7 @@ public static class LanguageGuess
     /// </summary>
     public static bool IsForeign(string text) => Language(text) is not null;
 
-    /// <summary>D220: <see cref="IsForeign(string)"/>, with the Spanish dictionary as more evidence (see <see cref="Language"/>).</summary>
+    /// <summary>D220: <see cref="IsForeign(string)"/>, with the Spanish dictionary as more evidence (see <see cref="Language(string, Instant.ISpellChecker?, Instant.ISpellChecker?)"/>).</summary>
     public static bool IsForeign(string text, Instant.ISpellChecker? spanish, Instant.ISpellChecker? english) => Language(text, spanish, english) is not null;
 
     /// <summary>
@@ -45,20 +47,47 @@ public static class LanguageGuess
     /// two-word rule: a short line still needs one of the common words, so one English typo that happens to be Spanish
     /// can't make a line Spanish.
     /// </summary>
-    public static string? Language(string text, Instant.ISpellChecker? spanish = null, Instant.ISpellChecker? english = null)
+    public static string? Language(string text, Instant.ISpellChecker? spanish = null, Instant.ISpellChecker? english = null) =>
+        Language(text, spanish is null ? [] : [LanguagePack.Spanish(spanish, null)], english);
+
+    /// <summary>One language <see cref="Language(string, IReadOnlyList{LanguagePack}, Instant.ISpellChecker?)"/> weighs.</summary>
+    private readonly record struct Candidate(string Code, Learning.WordList? List, LanguagePack? Pack);
+
+    /// <summary>
+    /// D235: <see cref="Language(string, Instant.ISpellChecker?, Instant.ISpellChecker?)"/> with any number of language
+    /// packs: each pack's common words join its language's list (or make a new language), and its dictionary counts as
+    /// Spanish's did (D220). The result is a pack's code where a pack is the language ("fr", "pt-BR"). Text mostly in
+    /// another script (Cyrillic, Greek) is foreign whatever its words: a pack's code if its dictionary knows them, else
+    /// <see cref="Unknown"/>.
+    /// </summary>
+    public static string? Language(string text, IReadOnlyList<LanguagePack> packs, Instant.ISpellChecker? english)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
         var words = Tokeniser.Tokenise(text).Where(t => t.IsWord).Select(t => t.Text.ToLowerInvariant()).ToArray();
         int englishCount = words.Count(English.Contains);
+
+        // D235: another script. English is written in Latin letters (Latin Extended-B and below).
+        int otherScript = words.Count(w => w.Any(c => char.IsLetter(c) && c > '\u024F'));
+        if (otherScript > 0 && otherScript * 2 > words.Length && englishCount <= otherScript / 3)
+        {
+            var known = packs.Select(p => (p.Code, n: words.Count(w => p.Speller.IsValid(w)))).Where(x => x.n > 0).OrderByDescending(x => x.n).FirstOrDefault();
+            return known.Code ?? Unknown;
+        }
+
+        var candidates = Candidates(packs);
         int marks = Math.Min(3, text.Count(ForeignMark));
         int best = -1, bestCount = 0, common = 0;
-        for (int i = 0; i < Others.Length; i++)
+        bool dictionaries = english is not null && Learning.Tunables.LangSpanishDictionary.On;
+        for (int i = 0; i < candidates.Count; i++)
         {
-            int n = words.Count(w => OtherWord(Others[i], w));
-            int all = n + (i == 0 && spanish is not null && english is not null && Learning.Tunables.LangSpanishDictionary.On
-                ? words.Count(w => w.Length >= 4 && w.All(char.IsLetter) && !Others[0].Contains(w) && !English.Contains(w) && spanish.IsValid(w) && !english.IsValid(w))
+            var c = candidates[i];
+            int n = words.Count(w => (c.List is { } list && OtherWord(list, w)) || (c.Pack is { } p && p.Common.Contains(w) && !English.Contains(w) && !Excluded(w)));
+            int all = n + (dictionaries && c.Pack is { } pack
+                ? words.Count(w => w.Length >= 4 && w.All(char.IsLetter) && !(c.List?.Contains(w) ?? false) && !pack.Common.Contains(w) && !English.Contains(w) && pack.Speller.IsValid(w) && !english!.IsValid(w))
                 : 0);
-            if (all > bestCount) { best = i; bestCount = all; common = n; }
+            // D235: a tie goes to a language the user added ("bedankt, tot morgen" with Dutch added: German's list has
+            // "morgen", and "morgen" is an English word too, so Dutch had only "bedankt").
+            if (all > bestCount || (all > 0 && all == bestCount && c.Pack is not null && candidates[best].Pack is null)) { best = i; bestCount = all; common = n; }
         }
         bool spanishMarks = text.Any(c => c is '¿' or '¡' or 'ñ' or 'Ñ');
         if (best < 0 && spanishMarks) best = 0;
@@ -68,7 +97,28 @@ public static class LanguageGuess
         // line with typos and no common word ("…building pas, email account, adn a desk ear he window.") counted as French.
         bool isForeign = (foreign >= 2 && foreign > englishCount * Learning.Tunables.LangForeignRatio.Value)
             || (englishCount == 0 && common + bonus >= 1 && words.Length <= Learning.Tunables.LangShortLineWords.Int);   // D155
-        return isForeign && best >= 0 ? Codes[best] : null;
+        return isForeign && best >= 0 ? candidates[best].Code : null;
+    }
+
+    private static bool Excluded(string w) => w is "a" or "no" or "me" or "come" or "son" or "pan" or "con" or "can" or "die";
+
+    /// <summary>
+    /// The brain's lists (Spanish first: it wins a tie, as before), each with its pack where one is loaded, then the packs
+    /// of languages without a list.
+    /// </summary>
+    private static List<Candidate> Candidates(IReadOnlyList<LanguagePack> packs)
+    {
+        var list = new List<Candidate>(Codes.Length + packs.Count);
+        var used = new HashSet<LanguagePack>();
+        for (int i = 0; i < Codes.Length; i++)
+        {
+            var pack = packs.FirstOrDefault(p => p.Code.Split('-')[0] == Codes[i]);
+            if (pack is not null) used.Add(pack);
+            list.Add(new Candidate(pack?.Code ?? Codes[i], Others[i], pack));
+        }
+        foreach (var p in packs)
+            if (!used.Contains(p)) list.Add(new Candidate(p.Code, null, p));
+        return list;
     }
 
     /// <summary>D220: how many of the brain's common English words ("Lang.English") <paramref name="text"/> holds.</summary>
@@ -81,7 +131,11 @@ public static class LanguageGuess
     /// correct; sent whole, Spanish was "corrected" towards English and the edits refused (user's PC: 135 refused in a day).
     /// A sentence too short to tell goes with the one after it.
     /// </summary>
-    public static int SameLanguageTail(string text, Instant.ISpellChecker? spanish = null, Instant.ISpellChecker? english = null)
+    public static int SameLanguageTail(string text, Instant.ISpellChecker? spanish = null, Instant.ISpellChecker? english = null) =>
+        SameLanguageTail(text, spanish is null ? [] : [LanguagePack.Spanish(spanish, null)], english);
+
+    /// <summary>D235: <see cref="SameLanguageTail(string, Instant.ISpellChecker?, Instant.ISpellChecker?)"/> with language packs.</summary>
+    public static int SameLanguageTail(string text, IReadOnlyList<LanguagePack> packs, Instant.ISpellChecker? english)
     {
         var starts = new List<int> { 0 };
         for (int i = 0; i < text.Length - 1; i++)
@@ -92,12 +146,12 @@ public static class LanguageGuess
                 if (j < text.Length && j > starts[^1]) starts.Add(j);
             }
         if (starts.Count == 1) return 0;
-        string? last = Language(text[starts[^1]..], spanish, english);
+        string? last = Language(text[starts[^1]..], packs, english);
         int from = starts[^1];
         for (int k = starts.Count - 2; k >= 0; k--)
         {
             string sentence = text[starts[k]..starts[k + 1]];
-            string? lang = Language(sentence, spanish, english);
+            string? lang = Language(sentence, packs, english);
             bool unclear = lang is null && EnglishWords(sentence) == 0;
             if (lang != last && !unclear) break;
             from = starts[k];

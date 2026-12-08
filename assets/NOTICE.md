@@ -15,3 +15,8 @@ D. Goldhahn, T. Eckart and U. Quasthoff (2012): Building Large Monolingual Dicti
 The `es_ES.dic` and `es_ES.aff` Hunspell dictionary files are the "Diccionario para corrección ortográfica en español" (RLA-ES project, https://github.com/sbosio/rla-es), version 2.8, as packaged in the npm package `dictionary-es` 4.0.0 by Titus Wormer (https://github.com/wooorm/dictionaries). They are used under your choice of the GNU GPL 3.0, GNU LGPL 3.0 or Mozilla Public License 1.1, as their licence offers; this program uses them under the MPL 1.1, unmodified. The source is available from the projects named above.
 
 `freq_es.txt` is derived from word data of the Leipzig Corpora Collection, corpus `spa_news_2023_1M`, licensed under Creative Commons Attribution 4.0 International (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). The data has been filtered (to words valid in es_ES), aggregated by lower-case form and truncated. Citation: as above (Goldhahn, Eckart and Quasthoff, 2012).
+
+## Language packs (D235)
+
+Other languages are not part of this program's files: each is a separate download, made only when the user adds the language in Settings, from this project's "languages-1" GitHub release. Each pack holds a Hunspell dictionary from the wooorm/dictionaries npm packages, unmodified and under its own licence, and a word-frequency list derived from a Leipzig Corpora Collection corpus (CC BY 4.0, citation as above). Each pack's `LICENSE.txt` names both and carries the dictionary's licence text.
+

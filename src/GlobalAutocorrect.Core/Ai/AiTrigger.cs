@@ -20,12 +20,17 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         public string Language { get; init; } = "en";
     }
 
-    /// <summary>D220: the rules for a Spanish request (with the Spanish dictionary). Null: Spanish is never sent.</summary>
-    public EditRules? SpanishRules { get; init; }
+    /// <summary>D220, D235: the rules for a request in each other language (with its dictionary). A language not here is never sent.</summary>
+    public IReadOnlyDictionary<string, EditRules> LanguageRules { get; init; } = new Dictionary<string, EditRules>();
 
-    /// <summary>D220: the dictionaries <see cref="LanguageGuess"/> uses as more evidence for Spanish.</summary>
-    public Instant.ISpellChecker? SpanishSpeller { get; init; }
+    /// <summary>D220, D235: the language packs and English dictionary <see cref="LanguageGuess"/> weighs.</summary>
+    public IReadOnlyList<LanguagePack> Packs { get; init; } = [];
     public Instant.ISpellChecker? EnglishSpeller { get; init; }
+
+    /// <summary>D234, D235: whether a language with rules is corrected now (the user's and the brain's switches).</summary>
+    public Func<string, bool> Corrects { get; init; } = _ => true;
+
+    private string? LanguageOf(string text) => LanguageGuess.Language(text, Packs, EnglishSpeller);
 
     /// <summary>D220: the language the field was last written in, as the engine remembers it (null: English or not known).</summary>
     public Func<string?>? Remembered { get; init; }
@@ -38,13 +43,13 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
     /// </summary>
     private (int From, string Language)? SendablePart(string ctx)
     {
-        int from = Learning.Tunables.LangSentenceCheck.On ? LanguageGuess.SameLanguageTail(ctx, SpanishSpeller, EnglishSpeller) : 0;
+        int from = Learning.Tunables.LangSentenceCheck.On ? LanguageGuess.SameLanguageTail(ctx, Packs, EnglishSpeller) : 0;
         string part = ctx[from..];
-        string? lang = LanguageGuess.Language(part, SpanishSpeller, EnglishSpeller);
+        string? lang = LanguageOf(part);
         // Too few words to tell ("Vale, ok."), in a field that was being written in Spanish: still Spanish.
         if (lang is null && LanguageGuess.EnglishWords(part) == 0 && Remembered?.Invoke() is { } remembered) lang = remembered;
         if (lang is null) return (from, "en");
-        return lang == "es" && SpanishRules is not null && Learning.Tunables.LangCorrectSpanish.On && options.CorrectSpanish ? (from, "es") : null;
+        return LanguageRules.ContainsKey(lang) && Corrects(lang) ? (from, lang) : null;
     }
 
     private Pending? _pending;
@@ -108,7 +113,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         {
             var (s, e) = spans[k];
             string key = s + ":" + typed[s..e];
-            if (_revisited.Contains(key) || !HasObviousNonWord(typed[s..e]) || LanguageGuess.IsForeign(typed[s..e], SpanishSpeller, EnglishSpeller)) continue;   // D116, D220
+            if (_revisited.Contains(key) || !HasObviousNonWord(typed[s..e]) || LanguageOf(typed[s..e]) is not null) continue;   // D116, D220
             _revisited.Add(key);
             var win = target.ReadWindow();
             if (!win.CaretKnown || isDesynced(win.TargetId) || !session.MatchesField(win.Before)) return false;
@@ -357,7 +362,7 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         return writes;
     }
 
-    private EditRules RulesFor(Pending p) => p.Language == "es" && SpanishRules is not null ? SpanishRules : rules;
+    private EditRules RulesFor(Pending p) => LanguageRules.TryGetValue(p.Language, out var r) ? r : rules;
 
     /// <summary>
     /// D116: an edit in a sentence of another language is dropped. D220: in a Spanish request, one in a sentence that reads
@@ -366,13 +371,13 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
     private bool EditInRequestLanguage(Pending p, TextEdit e)
     {
         string sentence = LanguageGuess.SentenceAt(p.Context, e.Start);
-        string? lang = LanguageGuess.Language(sentence, SpanishSpeller, EnglishSpeller);
-        if (p.Language != "es") return lang is null;
-        if (!(lang == "es" || (lang is null && LanguageGuess.EnglishWords(sentence) == 0))) return false;
+        string? lang = LanguageOf(sentence);
+        if (p.Language == "en") return lang is null;
+        if (!(lang == p.Language || (lang is null && LanguageGuess.EnglishWords(sentence) == 0))) return false;
         // The Spanish rules know English words too (names, "email"), but only to fix a word that is no word at all:
         // a Spanish word never becomes an English one ("Oye" → "One").
-        return SpanishSpeller is not { } es || !e.OriginalWords.Any(w => Bare(w) is { Length: > 0 } b && es.IsValid(b))
-            || e.NewWords.All(w => Bare(w) is not { Length: > 0 } b || es.IsValid(b));
+        return Packs.FirstOrDefault(pk => pk.Code == p.Language)?.Speller is not { } own || !e.OriginalWords.Any(w => Bare(w) is { Length: > 0 } b && own.IsValid(b))
+            || e.NewWords.All(w => Bare(w) is not { Length: > 0 } b || own.IsValid(b));
         static string Bare(string w) => w.Trim().Trim('.', ',', ';', ':', '!', '?', '¿', '¡', '"', '\'', '(', ')');
     }
 

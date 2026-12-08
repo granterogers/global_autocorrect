@@ -4,11 +4,18 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using GlobalAutocorrect.App.Services;
 using GlobalAutocorrect.Core.Settings;
+using GlobalAutocorrect.Core.Text;
 
 namespace GlobalAutocorrect.App.ViewModels;
 
 /// <summary>One entry in the model drop-down: the file name we store and the friendly name we show.</summary>
 public sealed record ModelChoice(string File, string Display);
+
+/// <summary>D235: a language in Settings: "French", shown with its own name ("Français").</summary>
+public sealed record LanguageChoice(string Code, string Name, string Native)
+{
+    public string Display => Native == Name ? Name : $"{Name} ({Native})";
+}
 
 /// <summary>Clean-up (9.3.b): pause length, how bold corrections are, whole paragraph and look-back (D52), underline on/off,
 /// when the AI frees its memory, model.</summary>
@@ -29,7 +36,17 @@ public sealed partial class CleanUpViewModel : ObservableObject
     [ObservableProperty] private bool _fixWholeParagraph = true;
     [ObservableProperty] private bool _lookBackWhenPaused = true;
     [ObservableProperty] private int _idleUnloadMinutes = 15;
-    [ObservableProperty] private bool _correctSpanish;
+    [ObservableProperty] private LanguageChoice? _languageToAdd;
+    [ObservableProperty] private string _languageStatus = "";
+    [ObservableProperty] private bool _addingLanguage;
+
+    /// <summary>D235: the languages corrected besides English, with a Remove button each.</summary>
+    public ObservableCollection<LanguageChoice> AddedLanguages { get; } = [];
+
+    /// <summary>D235: every other language on offer, for the "Add a language" list.</summary>
+    public ObservableCollection<LanguageChoice> OtherLanguages { get; } = [];
+
+    public bool NoLanguagesAdded => AddedLanguages.Count == 0;
 
     /// <summary>D52: when the AI model is unloaded after you stop typing, freeing about 4 GB of memory.</summary>
     public IReadOnlyList<int> IdleUnloadChoices { get; } = [5, 15, 30, 60];
@@ -93,14 +110,55 @@ public sealed partial class CleanUpViewModel : ObservableObject
         if (!_loading) _settings.Update(_settings.Settings with { IdleUnloadMinutes = value });
     }
 
-    /// <summary>D234: Spanish added to, or taken off, the languages corrected. English is always corrected.</summary>
-    partial void OnCorrectSpanishChanged(bool value)
+    /// <summary>
+    /// D234, D235: adds the chosen language. Spanish comes with the app; any other is downloaded first (about 1 MB), and
+    /// only once it is installed is it added to the settings, so a failed download changes nothing.
+    /// </summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private async Task AddLanguage()
     {
-        if (_loading) return;
-        var langs = (_settings.Settings.Languages ?? ["en"]).Where(l => l != "es").ToList();
-        if (!langs.Contains("en")) langs.Insert(0, "en");
-        if (value) langs.Add("es");
-        _settings.Update(_settings.Settings with { Languages = langs });
+        if (LanguageToAdd is not { } choice || AddingLanguage) return;
+        AddingLanguage = true;
+        try
+        {
+            if (!_settings.LanguageInstalled(choice.Code))
+            {
+                LanguageStatus = $"Downloading {choice.Name}…";
+                await _settings.InstallLanguageAsync(choice.Code, CancellationToken.None);
+            }
+            SetLanguages((_settings.Settings.Languages ?? ["en"]).Append(choice.Code));
+            LanguageStatus = $"{choice.Name} added. It's corrected from your next sentence.";
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or IOException or InvalidDataException or TaskCanceledException or UnauthorizedAccessException)
+        {
+            LanguageStatus = $"{choice.Name} couldn't be downloaded. Check your internet connection and try again.";
+        }
+        finally { AddingLanguage = false; }
+    }
+
+    /// <summary>D235: takes a language off. Its pack stays on the PC, so adding it again needs no download.</summary>
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void RemoveLanguage(string code)
+    {
+        SetLanguages((_settings.Settings.Languages ?? ["en"]).Where(c => c != code));
+        LanguageStatus = "";
+    }
+
+    private void SetLanguages(IEnumerable<string> codes)
+    {
+        var list = codes.Where(c => c != "en").Distinct().Prepend("en").ToList();
+        _settings.Update(_settings.Settings with { Languages = list });
+        LoadLanguages(list);
+    }
+
+    private void LoadLanguages(IReadOnlyList<string> codes)
+    {
+        AddedLanguages.Clear();
+        OtherLanguages.Clear();
+        foreach (var l in LanguageCatalogue.All)
+            (codes.Contains(l.Code) ? AddedLanguages : OtherLanguages).Add(new LanguageChoice(l.Code, l.Name, l.Native));
+        LanguageToAdd = OtherLanguages.FirstOrDefault();
+        OnPropertyChanged(nameof(NoLanguagesAdded));
     }
 
     partial void OnUnderlineEnabledChanged(bool value)
@@ -126,7 +184,7 @@ public sealed partial class CleanUpViewModel : ObservableObject
             FixWholeParagraph = s.FixWholeParagraph;
             LookBackWhenPaused = s.LookBackWhenPaused;
             IdleUnloadMinutes = IdleUnloadChoices.Contains(s.IdleUnloadMinutes) ? s.IdleUnloadMinutes : 15;
-            CorrectSpanish = s.Corrects("es");
+            LoadLanguages(s.Languages ?? ["en"]);
             LoadModels(s.Model);
         }
         finally { _loading = false; }

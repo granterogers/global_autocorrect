@@ -34,6 +34,17 @@ internal sealed class FakeServices : ISettingsService, IStatusSource, IDisposabl
     public event Action? Changed;
     public event Action? StateChanged;
 
+    // D235: language packs, as the test says.
+    public HashSet<string> InstalledLanguages { get; } = ["es"];
+    public Exception? LanguageFailsWith { get; set; }
+    public bool LanguageInstalled(string code) => InstalledLanguages.Contains(code);
+    public Task InstallLanguageAsync(string code, CancellationToken ct)
+    {
+        if (LanguageFailsWith is { } e) return Task.FromException(e);
+        InstalledLanguages.Add(code);
+        return Task.CompletedTask;
+    }
+
     public bool Paused => Settings.Paused;
     public ServerState ModelState { get; set; } = ServerState.Ready;
     public ServerInfo? ModelInfo { get; set; } = new(true, "CUDA0 (NVIDIA RTX PRO 2000)", 43, 43, false);

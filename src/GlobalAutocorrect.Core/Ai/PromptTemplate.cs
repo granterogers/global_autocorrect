@@ -70,6 +70,23 @@ public sealed record PromptTemplate(string System, IReadOnlyList<ChatTurn> Examp
         ]);
 
     /// <summary>
+    /// D235: the prompt for any other language a pack was added for, by its English name ("French"). No examples: the
+    /// model knows the language, and English examples would pull the text towards English. Made per language and kept,
+    /// so its prompt cache is reused like the others'.
+    /// </summary>
+    public static PromptTemplate ForLanguage(string name) => ByLanguage.GetOrAdd(name, n => new PromptTemplate(
+        $"""
+        You fix typing mistakes in short messages written in {n}.
+        The text is {n}: correct it in {n}. Never translate it, and never change a {n} word into an English one.
+        Fix: misspelt words; wrong, doubled, missing or swapped letters; missing or wrong accents and diacritics; words wrongly joined or split; missing or extra spaces; grammar slips; capital letters.
+        Keep: the writer's own words, tone, slang and sentence structure. Do not rephrase, do not swap in synonyms, do not add or remove content, and do not change numbers, names, links or email addresses. Keep any English words in the text as they are.
+        If the text has no mistakes, return it unchanged.
+        Reply with the corrected text only: no quotes, no notes.
+        """, []));
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, PromptTemplate> ByLanguage = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// The prompt is a setting (5.2): a JSON file { "System": "...", "Examples": [ { "Role", "Content" } ] } replaces the
     /// built-in one. A missing or broken file falls back to the default, so a bad edit never stops corrections.
     /// </summary>
@@ -90,6 +107,10 @@ public sealed record PromptTemplate(string System, IReadOnlyList<ChatTurn> Examp
     public IReadOnlyList<ChatTurn> BuildMessages(string text) =>
         [new("system", System), .. Examples, new("user", text)];
 
-    /// <summary>Cap on generated tokens (5.4): the cleaned text is about as long as the input.</summary>
-    public static int MaxTokensFor(string text) => Math.Min(512, (text.Length / 3) * 2 + 16);
+    /// <summary>
+    /// Cap on generated tokens (5.4): the cleaned text is about as long as the input. D235: text in another script
+    /// (Cyrillic, Greek) takes about a token per two characters, so it gets one per character.
+    /// </summary>
+    public static int MaxTokensFor(string text) =>
+        Math.Min(512, (text.Any(c => char.IsLetter(c) && c > '\u024F') ? text.Length : (text.Length / 3) * 2) + 16);
 }

@@ -34,14 +34,22 @@ internal static class Commands
         ISpellChecker speller = lang == "es"
             ? HunspellSpellChecker.SpanishFromAssets(assetsDir) ?? throw new FileNotFoundException("es_ES.dic/.aff not in " + assetsDir)
             : HunspellSpellChecker.FromAssets(assetsDir);
-        var tokenOk = lang == "es" ? FreqTokenAnyLetters : FreqToken;
+        FreqFor(wordsPath, speller, lang == "es" ? FreqTokenKind.AnyLetters : FreqTokenKind.Latin, output);
+    }
+
+    /// <summary>D235: the same for any language's dictionary (language packs).</summary>
+    /// <param name="minCount">D235: skip words seen fewer times (most are typos and names, and checking every one of a
+    /// million against a compounding dictionary, German's, took minutes).</param>
+    public static void FreqFor(string wordsPath, ISpellChecker speller, FreqTokenKind kind, string output, long minCount = 1)
+    {
+        var tokenOk = kind == FreqTokenKind.AnyLetters ? FreqTokenAnyLetters : FreqToken;
         var counts = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var line in File.ReadLines(wordsPath, Encoding.UTF8))
         {
             var parts = line.Split('\t');
             if (parts.Length < 3 || !long.TryParse(parts[2], out long count)) continue;
             string token = parts[1];
-            if (!tokenOk.IsMatch(token) || !speller.IsValid(token)) continue;
+            if (count < minCount || !tokenOk.IsMatch(token) || !speller.IsValid(token)) continue;
             string lower = token.ToLowerInvariant();
             counts[lower] = counts.GetValueOrDefault(lower) + count;
         }
@@ -154,3 +162,5 @@ internal static class Commands
         }
     }
 }
+
+public enum FreqTokenKind { Latin, AnyLetters }

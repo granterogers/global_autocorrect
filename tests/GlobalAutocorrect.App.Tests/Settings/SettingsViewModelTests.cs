@@ -54,6 +54,40 @@ public class SettingsViewModelTests
     // ---- 9.3.b Clean-up --------------------------------------------------------------------------------------------------
 
     [Fact]
+    public async Task R9_3_b_D235_ALanguageIsDownloadedThenAddedAndCanBeRemoved()
+    {
+        using var s = new FakeServices();
+        var vm = new CleanUpViewModel(s, Path.Combine(s.Dir, "models"));
+        Assert.Equal(["en"], s.Settings.Languages);
+        Assert.True(vm.NoLanguagesAdded);
+        vm.LanguageToAdd = vm.OtherLanguages.Single(l => l.Code == "fr");
+        await vm.AddLanguageCommand.ExecuteAsync(null);
+        Assert.Contains("fr", s.InstalledLanguages);
+        Assert.Equal(["en", "fr"], s.Settings.Languages);
+        Assert.Equal("French (Français)", Assert.Single(vm.AddedLanguages).Display);
+        Assert.DoesNotContain(vm.OtherLanguages, l => l.Code == "fr");
+
+        vm.RemoveLanguageCommand.Execute("fr");
+        Assert.Equal(["en"], s.Settings.Languages);
+        Assert.True(vm.NoLanguagesAdded);
+    }
+
+    [Fact]
+    public async Task R9_3_b_D235_AFailedDownloadAddsNothing()
+    {
+        using var s = new FakeServices { LanguageFailsWith = new System.Net.Http.HttpRequestException("offline") };
+        var vm = new CleanUpViewModel(s, Path.Combine(s.Dir, "models"));
+        vm.LanguageToAdd = vm.OtherLanguages.Single(l => l.Code == "de");
+        await vm.AddLanguageCommand.ExecuteAsync(null);
+        Assert.Equal(["en"], s.Settings.Languages);
+        Assert.Contains("couldn't be downloaded", vm.LanguageStatus);
+        // Spanish ships with the app: no download.
+        vm.LanguageToAdd = vm.OtherLanguages.Single(l => l.Code == "es");
+        await vm.AddLanguageCommand.ExecuteAsync(null);
+        Assert.Equal(["en", "es"], s.Settings.Languages);
+    }
+
+    [Fact]
     public void R9_3_b_PauseLengthMapsToSettingWithinRange()
     {
         using var s = new FakeServices();

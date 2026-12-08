@@ -26,7 +26,8 @@ public sealed record EngineDeps(
     Func<string, long>? WordCount = null,          // D37: corpus count of a word
     Action<string?>? PhraseWord = null,            // D142: each plain word finished, null where a phrase must stop
     ISpellChecker? SpanishSpeller = null,          // D220: es_ES; null: Spanish is only recognised, never corrected
-    ISuggester? SpanishSuggester = null);
+    ISuggester? SpanishSuggester = null,
+    IReadOnlyList<Text.LanguagePack>? Languages = null);   // D235: the language packs the user added, each corrected
 
 /// <summary>
 /// Feature A end to end (0.2): instant layer on each finished word, AI layer on sentence ends and pauses, all writes
@@ -37,7 +38,9 @@ public sealed class CorrectionEngine
     private readonly EngineOptions _o;
     private readonly EngineDeps _d;
     private readonly InstantCorrector _instant;
-    private readonly InstantCorrector? _instantEs;   // D220
+    private readonly Dictionary<string, InstantCorrector> _instantFor = new(StringComparer.Ordinal);   // D220, D235: by language
+    private readonly IReadOnlyList<Text.LanguagePack> _packs;   // D235: Spanish (D220) and the added packs
+    private readonly ISpellChecker? _english;                    // the English dictionary, when there is another language to tell apart
     private readonly TidyRules _tidy;
     private readonly AiTrigger? _ai;
     private readonly WriteGate _gate;
@@ -175,8 +178,14 @@ public sealed class CorrectionEngine
         _o = options.Validate();
         _d = deps;
         _instant = new InstantCorrector(deps.Speller, deps.Suggester, deps.IsPersonalWord);
-        if (deps.SpanishSpeller is { } es && deps.SpanishSuggester is { } esSuggester)
-            _instantEs = new InstantCorrector(es, esSuggester, deps.IsPersonalWord) { Spanish = true };   // D220
+        var packs = new List<Text.LanguagePack>();
+        if (deps.SpanishSpeller is { } es) packs.Add(Text.LanguagePack.Spanish(es, deps.SpanishSuggester));   // D220
+        packs.AddRange((deps.Languages ?? []).Where(p => p.Code != "es" || deps.SpanishSpeller is null));
+        _packs = packs;
+        _english = packs.Count > 0 ? deps.Speller : null;
+        foreach (var pack in packs)
+            if (pack.Suggester is { } suggester)
+                _instantFor[pack.Code] = new InstantCorrector(pack.Speller, suggester, deps.IsPersonalWord) { Language = pack.Code };
         _tidy = new TidyRules(deps.Speller);
         if (deps.Llm is not null)
             _ai = new AiTrigger(_o, deps.Clock, deps.Llm, new EditRules(_o.Rules, deps.Speller, deps.IsPersonalWord) { PairCount = deps.PairCount, WordCount = deps.WordCount }, deps.Counters)
@@ -187,9 +196,11 @@ public sealed class CorrectionEngine
                     && !(deps.Suggester.Lookup(w.ToLowerInvariant(), 1) is [{ Distance: 0 }]),
                 // D220: Spanish sent as Spanish, with rules that know Spanish words; the field's language as remembered.
                 // A Spanish message holds names and English words too ("Oliver", "email"): either dictionary will do there.
-                SpanishRules = deps.SpanishSpeller is { } esRules ? new EditRules(_o.Rules, new EitherSpeller(esRules, deps.Speller), deps.IsPersonalWord) : null,
-                SpanishSpeller = deps.SpanishSpeller,
-                EnglishSpeller = deps.SpanishSpeller is null ? null : deps.Speller,
+                // D235: the same for every language pack.
+                LanguageRules = packs.ToDictionary(p => p.Code, p => new EditRules(_o.Rules, new EitherSpeller(p.Speller, deps.Speller), deps.IsPersonalWord), StringComparer.Ordinal),
+                Packs = packs,
+                EnglishSpeller = _english,
+                Corrects = Corrects,
                 Remembered = Remembered,
             };
         _gate = new WriteGate(_o, deps.Clock, deps.Keys, Session, deps.Counters);
@@ -337,12 +348,10 @@ public sealed class CorrectionEngine
     /// </summary>
     private string? LanguageAt(FinishedWord? word)
     {
-        var es = _d.SpanishSpeller;
-        var en = es is null ? null : _d.Speller;
-        if (Text.LanguageGuess.Language(CurrentParagraph(), es, en) is { } p) return p;
+        if (LanguageOf(CurrentParagraph()) is { } p) return p;
         if (word is not { } w) return null;
         string sentence = Text.LanguageGuess.SentenceAt(Session.Typed, w.Start);
-        if (Learning.Tunables.LangSentenceCheck.On && Text.LanguageGuess.Language(sentence, es, en) is { } l) return l;
+        if (Learning.Tunables.LangSentenceCheck.On && LanguageOf(sentence) is { } l) return l;
         return Text.LanguageGuess.EnglishWords(sentence) == 0 ? Remembered() : null;
     }
 
@@ -353,11 +362,18 @@ public sealed class CorrectionEngine
     /// </summary>
     private bool OnlyRemembered(FinishedWord word)
     {
-        var es = _d.SpanishSpeller;
-        var en = es is null ? null : _d.Speller;
-        return Text.LanguageGuess.Language(CurrentParagraph(), es, en) is null
-            && Text.LanguageGuess.Language(Text.LanguageGuess.SentenceAt(Session.Typed, word.Start), es, en) is null;
+        return LanguageOf(CurrentParagraph()) is null && LanguageOf(Text.LanguageGuess.SentenceAt(Session.Typed, word.Start)) is null;
     }
+
+    /// <summary>D220, D235: the language <paramref name="text"/> reads as, weighing every language pack (null: English).</summary>
+    private string? LanguageOf(string text) => Text.LanguageGuess.Language(text, _packs, _english);
+
+    /// <summary>
+    /// D220, D234, D235: <paramref name="code"/> is corrected as itself: it has a pack (the user added it), and Spanish
+    /// only with the brain's and the user's switch on.
+    /// </summary>
+    private bool Corrects(string code) => _instantFor.ContainsKey(code)
+        && (code != "es" || (Learning.Tunables.LangCorrectSpanish.On && _o.CorrectSpanish));
 
     // D220: the language each field was last written in (by the field's id; "" when it isn't known), and when.
     private readonly Dictionary<string, (string Lang, long AtMs)> _languages = new(StringComparer.Ordinal);
@@ -400,10 +416,9 @@ public sealed class CorrectionEngine
     /// <summary>D220: after each word, what its paragraph or sentence says about the field's language.</summary>
     private void NoteLanguage(FinishedWord word)
     {
-        var es = _d.SpanishSpeller;
-        if (es is null) return;   // without the Spanish dictionary, D116/D213 as before
+        if (_packs.Count == 0) return;   // without another language's dictionary, D116/D213 as before
         string sentence = Text.LanguageGuess.SentenceAt(Session.Typed, word.Start);
-        if ((Text.LanguageGuess.Language(CurrentParagraph(), es, _d.Speller) ?? Text.LanguageGuess.Language(sentence, es, _d.Speller)) is { } lang) Remember(lang);
+        if ((LanguageOf(CurrentParagraph()) ?? LanguageOf(sentence)) is { } lang) Remember(lang);
         else if (Text.LanguageGuess.EnglishWords(sentence) >= 2) Remember(null);   // a sentence that is clearly English
     }
 
@@ -413,7 +428,7 @@ public sealed class CorrectionEngine
     /// </summary>
     private void LookAtField()
     {
-        if (_fieldLookedAt == Session.Generation || _d.SpanishSpeller is null || Target is null) return;
+        if (_fieldLookedAt == Session.Generation || _packs.Count == 0 || Target is null) return;
         _fieldLookedAt = Session.Generation;
         if (Learning.Tunables.LangRememberMinutes.Value <= 0 && !Learning.Tunables.LangFieldContext.On) return;
         if (Target.ReadWindow() is not { CaretKnown: true } w) return;
@@ -424,7 +439,7 @@ public sealed class CorrectionEngine
         if (before.EndsWith(typed, StringComparison.Ordinal)) before = before[..^typed.Length];
         if (before.Length > 400) before = before[^400..];
         if (before.Trim().Length == 0) return;
-        if (Text.LanguageGuess.Language(before, _d.SpanishSpeller, _d.Speller) is { } lang) Remember(lang);
+        if (LanguageOf(before) is { } lang) Remember(lang);
         else if (Text.LanguageGuess.EnglishWords(before) >= 3) Remember(null);
     }
 
@@ -525,14 +540,10 @@ public sealed class CorrectionEngine
     /// sees its sentence (stress run 102: "Oliiver," after a Spanish message stayed as typed; "aor", meant "or", on an English
     /// line after a mixed one became Spanish "por").
     /// </summary>
-    /// <summary>D220, D234: Spanish is corrected as Spanish: the brain allows it and the user has added Spanish.</summary>
-    private bool CorrectsSpanish => Learning.Tunables.LangCorrectSpanish.On && _o.CorrectSpanish;
-
     private string? WordFixFor(FinishedWord fw, string? lang) => lang switch
     {
         null => InstantFixFor(fw, _instant),
-        "es" when _instantEs is not null && CorrectsSpanish =>
-            OnlyRemembered(fw) ? null : InstantFixFor(fw, _instantEs),
+        { } code when Corrects(code) => OnlyRemembered(fw) ? null : InstantFixFor(fw, _instantFor[code]),
         _ => null,
     };
 
@@ -543,8 +554,8 @@ public sealed class CorrectionEngine
     /// </summary>
     private string? RawFix(FinishedWord fw, InstantCorrector corrector)
     {
-        if (corrector == _instant && Learning.Tunables.LangSpanishWordGuard.On && _d.SpanishSpeller is { } es && fw.Word.Length >= 3
-            && es.IsValid(fw.Word) && !_d.Speller.IsValid(fw.Word)
+        if (corrector == _instant && Learning.Tunables.LangSpanishWordGuard.On && _packs.Count > 0 && fw.Word.Length >= 3
+            && !_d.Speller.IsValid(fw.Word) && _packs.Any(p => p.Speller.IsValid(fw.Word))   // D235: any added language
             && Text.LanguageGuess.EnglishWords(Text.LanguageGuess.SentenceAt(Session.Typed, fw.Start)) == 0)
             return null;
         return corrector.TryCorrect(fw.Word, fw.IsSentenceStart, fw.PreviousWord, Target!.NamesNearby);
@@ -576,7 +587,7 @@ public sealed class CorrectionEngine
         _aheadFix = Session.WordAtEnd() is { } fw && LanguageAt(fw) switch
         {
             null => RawFix(fw, _instant),
-            "es" when _instantEs is not null && CorrectsSpanish => OnlyRemembered(fw) ? null : RawFix(fw, _instantEs),
+            { } code when Corrects(code) => OnlyRemembered(fw) ? null : RawFix(fw, _instantFor[code]),
             _ => null,
         } is not null;
         return _aheadFix;

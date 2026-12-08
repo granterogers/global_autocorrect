@@ -21,6 +21,12 @@ public interface ISettingsService
     /// <summary>D142: saves the phrases now (after one was removed in Settings).</summary>
     void SavePhrases() { }
 
+    /// <summary>D235: the language's dictionary is on this PC (Spanish ships with the app; the rest are packs).</summary>
+    bool LanguageInstalled(string code) => code == "es";
+
+    /// <summary>D235: downloads and installs a language's pack; throws when it can't.</summary>
+    Task InstallLanguageAsync(string code, CancellationToken ct) => Task.CompletedTask;
+
     /// <summary>Settings changed (by us, a shortcut or the tray). Can fire on any thread.</summary>
     event Action? Changed;
 }

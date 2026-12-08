@@ -57,14 +57,16 @@ public sealed class Harness
 
     /// <param name="suggester">The English suggester (default: a small scripted table).</param>
     /// <param name="spanish">D220: with the shipped Spanish dictionary and frequencies (Spanish corrected as Spanish).</param>
-    public Harness(Func<string, string>? model = null, double latencyMs = 300, EngineOptions? options = null, ISuggester? suggester = null, bool spanish = false, ISuggester? spanishSuggester = null)
+    public Harness(Func<string, string>? model = null, double latencyMs = 300, EngineOptions? options = null, ISuggester? suggester = null, bool spanish = false, ISuggester? spanishSuggester = null,
+        IReadOnlyList<GlobalAutocorrect.Core.Text.LanguagePack>? languages = null)
     {
         Ed = new SimulatedEditor(Clock);
         if (model is not null) Llm = new FakeLlm(model, latencyMs);
         var deps = new EngineDeps(Clock, Ed, HunspellTests.Shared, suggester ?? FakeSuggester.Default(), Llm,
             Personal.Contains, Personal.Add, Counters, Observed.Add, w => { Noted.Add(w); return false; },
             ObservePhrase: (a, b, w) => Phrases.Add($"{a ?? "-"} {b ?? "-"} {w}"),
-            SpanishSpeller: spanish ? Language.SpanishAssets.Speller : null, SpanishSuggester: spanish ? spanishSuggester ?? Language.SpanishAssets.Suggester : null);
+            SpanishSpeller: spanish ? Language.SpanishAssets.Speller : null, SpanishSuggester: spanish ? spanishSuggester ?? Language.SpanishAssets.Suggester : null,
+            Languages: languages);   // D235
         // D55's spacing rules are off unless a test asks for them: many tests type "i went their" for a scripted model
         // that matches that exact text, and "i" → "I" would change it under them. The D55 tests turn them on.
         Engine = new CorrectionEngine(options ?? new EngineOptions { TidySpacing = false }, deps);

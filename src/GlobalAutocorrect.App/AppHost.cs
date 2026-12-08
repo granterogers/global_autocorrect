@@ -11,6 +11,7 @@ using GlobalAutocorrect.Core.Prediction;
 using GlobalAutocorrect.Core.Session;
 using GlobalAutocorrect.Core.Settings;
 using GlobalAutocorrect.Core.Telemetry;
+using GlobalAutocorrect.Core.Text;
 using GlobalAutocorrect.Llm;
 using GlobalAutocorrect.Windows.Hotkeys;
 using GlobalAutocorrect.Windows.Input;
@@ -133,6 +134,38 @@ public sealed class AppHost : IAsyncDisposable
     private ISuggester? _suggester;
     private ISpellChecker? _spellerEs;   // D220
     private ISuggester? _suggesterEs;
+    private List<LanguagePack> _packs = [];   // D235: the language packs the user added, loaded
+    private readonly Dictionary<string, LanguagePack> _loadedPacks = new(StringComparer.Ordinal);
+    private readonly HttpClient _packHttp = new() { Timeout = TimeSpan.FromMinutes(2) };
+
+    /// <summary>D235: language packs, downloaded when a language is added in Settings (11.4: kept in the cache).</summary>
+    public LanguagePacks Packs => _packStore ??= new LanguagePacks(Path.Combine(CacheDir, "languages"), FetchPackAsync);
+    private LanguagePacks? _packStore;
+
+    public bool LanguageInstalled(string code) => code == "es" ? _spellerEs is not null : Packs.IsInstalled(code);
+
+    public Task InstallLanguageAsync(string code, CancellationToken ct) => code == "es" ? Task.CompletedTask : Packs.InstallAsync(code, ct);
+
+    private async Task<byte[]> FetchPackAsync(Uri url, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.UserAgent.Add(new System.Net.Http.Headers.ProductInfoHeaderValue("GlobalAutocorrect", "1"));
+        using var response = await _packHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > LanguagePacks.MaxPackBytes) throw new InvalidDataException("Pack too large.");
+        return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>D235: the packs for the languages in settings, loaded off the UI thread (each once).</summary>
+    private async Task<List<LanguagePack>> LoadPacksAsync()
+    {
+        var codes = (Settings.Languages ?? []).Where(c => c is not ("en" or "es")).Distinct().ToArray();
+        var english = _speller!;
+        var missing = codes.Where(c => !_loadedPacks.ContainsKey(c)).ToArray();
+        var loaded = await Task.Run(() => missing.Select(c => Packs.Load(c, english, Diagnose)).OfType<LanguagePack>().ToList());
+        foreach (var p in loaded) _loadedPacks[p.Code] = p;
+        return codes.Where(_loadedPacks.ContainsKey).Select(c => _loadedPacks[c]).ToList();
+    }
 
     public AppSettings Settings { get; private set; } = new();
     public PersonalDictionary Dictionary { get; } = new(Path.Combine(DataDir, "dictionary.txt"));
@@ -247,6 +280,7 @@ public sealed class AppHost : IAsyncDisposable
         _suggester = SymSpellSuggester.FromAssets(AssetsDir);
         try { (_spellerEs, _suggesterEs) = await spanish; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or FormatException) { Diagnose("Spanish: dictionary not loaded (D220)"); }
+        _packs = await LoadPacksAsync();   // D235
         _ngram = NgramModel.FromAssets(AssetsDir);
         LoadPhrases();   // D142
         Phrases.Enabled = Settings.LearnPhrases;
@@ -429,7 +463,8 @@ public sealed class AppHost : IAsyncDisposable
             PairCount: _ngram is null ? null : _ngram.PairCount,    // D37, D38
             WordCount: _ngram is null ? null : _ngram.CountOf,      // D37
             PhraseWord: w => { if (w is null) Phrases.Break(); else Phrases.Word(w); },   // D142
-            SpanishSpeller: _spellerEs, SpanishSuggester: _suggesterEs))   // D220
+            SpanishSpeller: _spellerEs, SpanishSuggester: _suggesterEs,   // D220
+            Languages: _packs))   // D235
         { Paused = Settings.Paused, Health = Health, Mistakes = Mistakes };   // D81, D84
         engine.Corrected += n => Corrected?.Invoke(n);
         // D126: every fix written, for the report shortcut: how and how far, never what (8.6).
@@ -495,6 +530,7 @@ public sealed class AppHost : IAsyncDisposable
                 Target = new UiaTextTarget(_uia, TargetGate.Create(new AppExclusions(s.ExcludedApps ?? AppExclusions.Defaults)), Diagnose, _counters.Timings) { Cost = ReadCost, KeySeq = () => _hook?.LatestKeySeq ?? -1, ModifiersDown = () => _hook?.ModifiersDown ?? false };
             var options = s.ToEngineOptions(Brain.Tune(new EngineOptions(), _tuning));   // D102
             if (options != _engineOptions) _loop.Replace(BuildEngine());   // BuildEngine records the new options
+            if (!(old.Languages ?? []).SequenceEqual(s.Languages ?? [])) _ = ReloadLanguagesAsync();   // D235
             if (exclusionsChanged)
             {
                 var target = Target;
@@ -508,6 +544,21 @@ public sealed class AppHost : IAsyncDisposable
     }
 
     private EngineOptions? _engineOptions;
+
+    /// <summary>D235: a language added or taken off: its pack is loaded (or dropped) and the engine rebuilt with it.</summary>
+    private async Task ReloadLanguagesAsync()
+    {
+        try
+        {
+            var packs = await LoadPacksAsync();
+            if (packs.Select(p => p.Code).SequenceEqual(_packs.Select(p => p.Code))) return;
+            _packs = packs;
+            _loop?.Replace(BuildEngine());
+            Diagnose($"language: {packs.Count} packs in use (D235)");
+            StateChanged?.Invoke();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { Diagnose($"language: packs not loaded ({e.GetType().Name}, D235)"); }
+    }
     private SynchronizationContext? _ui;
 
     private void RegisterShortcuts()

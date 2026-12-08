@@ -86,7 +86,7 @@
             <ui:ToggleSwitch IsChecked="{Binding LookBackWhenPaused, Mode=TwoWay}" AutomationProperties.Name="Look back when you pause" />
         </ui:CardControl>
 
-        <!-- Languages (D234) -->
+        <!-- Languages (D234, D235) -->
         <Border Style="{StaticResource CardBorder}" Margin="0,0,0,8" Padding="16,14,16,12">
             <StackPanel>
                 <Grid>
@@ -97,20 +97,40 @@
                     <ui:SymbolIcon Symbol="LocalLanguage24" Style="{StaticResource CardIcon}" />
                     <StackPanel Grid.Column="1">
                         <TextBlock Style="{StaticResource RowTitle}" Text="Languages" />
-                        <TextBlock Style="{StaticResource RowCaption}" TextWrapping="Wrap" Text="English is always corrected. Text in any other language is recognised and left as you typed it, unless you add that language here." />
+                        <TextBlock Style="{StaticResource RowCaption}" TextWrapping="Wrap" Text="English is always corrected. Text in any other language is recognised and left as you typed it, unless you add that language here. Each language is a small download of about 1 MB." />
                     </StackPanel>
                 </Grid>
-                <Grid Margin="36,10,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource TextBody}" FontWeight="SemiBold" Text="Spanish" />
-                        <TextBlock Style="{StaticResource RowCaption}" TextWrapping="Wrap" Text="Corrects Spanish as Spanish, accents included. Nothing to download: it comes with the app and uses about 60 MB more memory once you type Spanish." />
-                    </StackPanel>
-                    <ui:ToggleSwitch Grid.Column="1" VerticalAlignment="Center" IsChecked="{Binding CorrectSpanish, Mode=TwoWay}" AutomationProperties.Name="Correct Spanish" />
-                </Grid>
+                <StackPanel Margin="36,10,0,0">
+                    <TextBlock Style="{StaticResource RowCaption}" Text="No other languages added." Margin="0,0,0,6"
+                               Visibility="{Binding NoLanguagesAdded, Converter={StaticResource BoolToVisible}}" />
+                    <ItemsControl ItemsSource="{Binding AddedLanguages}" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource TextBody}" FontWeight="SemiBold" Text="{Binding Display}" />
+                                    <ui:Button Grid.Column="1" Content="Remove" Icon="{ui:SymbolIcon Delete24}"
+                                               Command="{Binding DataContext.RemoveLanguageCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                               CommandParameter="{Binding Code}" AutomationProperties.Name="{Binding Name}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid Margin="0,6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox ItemsSource="{Binding OtherLanguages}" SelectedItem="{Binding LanguageToAdd, Mode=TwoWay}"
+                                  DisplayMemberPath="Display" AutomationProperties.Name="Language to add" />
+                        <ui:Button Grid.Column="1" Margin="8,0,0,0" Appearance="Primary" Icon="{ui:SymbolIcon Add24}" Content="Add language"
+                                   Command="{Binding AddLanguageCommand}" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource RowCaption}" Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding LanguageStatus}" />
+                </StackPanel>
             </StackPanel>
         </Border>
 

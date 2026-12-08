@@ -23,7 +23,15 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
     /// Instant.Leave) and English contractions don't apply; a word typed without its accent ("tambien") gets it back
     /// when that is the only word it can be.
     /// </summary>
-    public bool Spanish { get; init; }
+    public bool Spanish { get => Language == "es"; init => Language = value ? "es" : "en"; }
+
+    /// <summary>
+    /// D235: the language this layer corrects ("en", "es", or a pack's code). Any language but English works as
+    /// <see cref="Spanish"/> did: none of the English lists, and accents put back where only one word fits.
+    /// </summary>
+    public string Language { get; init; } = "en";
+
+    private bool Foreign => Language != "en";
 
     /// <param name="previousWord">The word just before, if only a space separates them: "s andwich" is a misplaced space.</param>
     /// <returns>The replacement word, or null to leave the word alone.</returns>
@@ -37,11 +45,11 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         if (speller.IsValid(word)) return null;
         if (isPersonalWord(word)) return null;
         // D175: the brain's own fixes and the words it leaves to the AI, for words the dictionary doesn't know.
-        if (!Spanish && Learning.WordLists.InstantLeave.Contains(word)) return null;
+        if (!Foreign && Learning.WordLists.InstantLeave.Contains(word)) return null;
         // D213 (the torture set: "résumé" became "resume", "café" "cafe"): a letter with an accent is typed on purpose
         // (AltGr, a long press, a paste). The word is left to the AI, which sees the sentence and keeps accents (EditRules).
         if (Learning.Tunables.InstantKeepAccents.On && word.Any(c => char.IsLetter(c) && c > 'z')) return null;
-        if (!Spanish && Learning.WordLists.InstantFixes.TryGet(word, out var listed)) return MatchCase(word, listed);
+        if (!Foreign && Learning.WordLists.InstantFixes.TryGet(word, out var listed)) return MatchCase(word, listed);
         // D96: "THe", "WHen", "LOndon": Shift held into the second letter. Not a word as typed, a word with one capital.
         // ("IT" is a word, so it was returned above: the AI decides it from the context.)
         if (Learning.Tunables.InstantHeldShift.On && word.Length >= 3 && Capitals.HeldShift(word) is { } meant
@@ -58,7 +66,7 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         string lower = word.ToLowerInvariant();
         // D220: "tambien" → "también", "despues" → "después", "manana" → "mañana": the accent or tilde left out, when that
         // is the only word it can be. Before the split check: Spanish has so many short words that "des pues" is two.
-        if (Spanish && suggester.Lookup(lower, 10).Where(c => c.Word != lower && StripAccents(c.Word) == lower).Select(c => c.Word).ToArray() is [var accented]
+        if (Foreign && suggester.Lookup(lower, 10).Where(c => c.Word != lower && StripAccents(c.Word) == lower).Select(c => c.Word).ToArray() is [var accented]
             && speller.IsValid(accented))
             return MatchCase(word, accented);
         // A run-together pair ("ifyou", "thebreakdown") is a missing space, which the AI fixes (4.4.c). Don't
@@ -70,7 +78,7 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         // D172 (stress: "wasnt" became "want", "weve" "were", "im" "in", "shes" "she"): a word that is a contraction with its
         // apostrophe left out is that contraction, whatever a letter dropped would give. "dont" is a word here, so
         // this only reaches the ones that are not.
-        if (!Spanish && Learning.Tunables.InstantContractions.On && WithApostrophe(lower) is { } contraction) return MatchCase(word, contraction);
+        if (!Foreign && Learning.Tunables.InstantContractions.On && WithApostrophe(lower) is { } contraction) return MatchCase(word, contraction);
 
         var candidates = suggester.Lookup(lower, 10);
         if (candidates.Count == 0 || candidates[0].Word == lower) return null;

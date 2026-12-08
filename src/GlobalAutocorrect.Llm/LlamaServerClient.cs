@@ -1,3 +1,4 @@
+using GlobalAutocorrect.Core.Text;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
@@ -43,10 +44,21 @@ public sealed class LlamaServerClient : ILlmClient, IDisposable
 
     public Task<LlmResult> CleanAsync(string text, CancellationToken cancellationToken) => CleanAsync(text, "en", cancellationToken);
 
+    /// <summary>
+    /// D220: Spanish has its own prompt (when set). D235: any other language a pack was added for gets the general one in
+    /// its name; English the clean-up prompt.
+    /// </summary>
+    public PromptTemplate PromptFor(string language) => language switch
+    {
+        "en" => Prompt,
+        "es" => SpanishPrompt ?? Prompt,
+        _ => PromptTemplate.ForLanguage(LanguageCatalogue.NameOf(language)),
+    };
+
     public async Task<LlmResult> CleanAsync(string text, string language, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(text);
-        var prompt = language == "es" && SpanishPrompt is not null ? SpanishPrompt : Prompt;
+        var prompt = PromptFor(language);
         var body = new JsonObject
         {
             ["messages"] = new JsonArray(prompt.BuildMessages(text)

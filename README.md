@@ -279,7 +279,7 @@ Undoing a correction also adds that word to your personal dictionary, so it won'
 - It never touches password fields, windows running as administrator, or the apps on its excluded list: terminals, code editors (except on .md, .txt and untitled files), password managers, remote desktop (except its own chat box, as in AnyDesk), games and Excel cells. You can edit that list.
 - It corrects the whole paragraph you're typing in, including text you pasted or dictated into it. Paragraphs you aren't typing in are left alone. Turn off "Fix the whole paragraph" on the Clean-up page, or set "How bold" to **Cautious**, to correct only what you type yourself.
 - It keeps no history or list of corrections. Only counts are kept.
-- English (UK) by default, on a UK keyboard layout. Text in another language is recognised and left as you typed it. Spanish can be added on the Clean-up page, under Languages: it is then corrected as Spanish, accents included. It comes with the app (about 2 MB), so nothing is downloaded. In a chat app, a new message starts in the language of your last one there, until you write a sentence in English.
+- English (UK) by default, on a UK keyboard layout. Text in another language is recognised and left as you typed it. Add any of 31 languages on the Clean-up page, under Languages (French, German, Italian, Portuguese, Dutch, Polish, Swedish, Russian, Greek, Turkish and more): each is then corrected as itself, accents included, and never translated. Spanish comes with the app; each other language is a download of about 1 MB, made only when you add it. In a chat app, a new message starts in the language of your last one there, until you write a sentence in English.
 
 ## Windows Defender
 

@@ -1,0 +1,64 @@
+# D235 (user: "ideally a person should be able to add whichever language they want"): builds a language pack for every
+# language in src/GlobalAutocorrect.Core/Text/LanguageCatalogue.cs (scripts/language-packs.sh: a Hunspell dictionary
+# from npm and word frequencies from a Leipzig corpus) and publishes them as assets of the release named by
+# LanguageCatalogue.ReleaseTag. The app downloads a pack only when its language is added in Settings, and checks it
+# against languages.json. The release is never "latest", so it never stands in for an app version (Releases skips
+# tags that aren't versions).
+name: Language packs
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Codes to rebuild, space separated (empty: all)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: language-packs
+  cancel-in-progress: false
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.403' # PLAN.md "Pinned versions" (2.4.c)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build the packs
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          # ONLY is a list of codes; word splitting is intended.
+          # shellcheck disable=SC2086
+          scripts/language-packs.sh out $ONLY
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(grep -oP 'ReleaseTag = "\K[^"]+' src/GlobalAutocorrect.Core/Text/LanguageCatalogue.cs)
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Language packs" --latest=false \
+              --notes "Language packs for Global Autocorrect (D235), downloaded by the app when a language is added in Settings. Each zip carries its dictionary's licence and the corpus attribution. Not an app release."
+          fi
+          if [ -n "${{ inputs.only }}" ]; then
+            # A partial rebuild: merge its entries into the published index.
+            gh release download "$TAG" -p languages.json -O old.json
+            python3 - <<'PY'
+          import json
+          old = {p["code"]: p for p in json.load(open("old.json"))["packs"]}
+          new = {p["code"]: p for p in json.load(open("out/languages.json"))["packs"]}
+          old.update(new)
+          json.dump({"packs": [old[k] for k in sorted(old)]}, open("out/languages.json", "w"), indent=1)
+          PY
+          fi
+          gh release upload "$TAG" out/*.zip out/languages.json --clobber
+          cat out/languages.json
