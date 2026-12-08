@@ -366,7 +366,20 @@ public sealed class CorrectionEngine
     }
 
     /// <summary>D220, D235: the language <paramref name="text"/> reads as, weighing every language pack (null: English).</summary>
-    private string? LanguageOf(string text) => Text.LanguageGuess.Language(text, _packs, _english);
+    private string? LanguageOf(string text)
+    {
+        // D238: a finished word asks about the same paragraph and sentence several times (LanguageAt, NoteLanguage,
+        // OnlyRemembered); each answer is worked out once.
+        for (int i = 0; i < _langMemo.Length; i++)
+            if (_langMemo[i].Text is { } t && string.Equals(t, text, StringComparison.Ordinal)) return _langMemo[i].Lang;
+        string? lang = Text.LanguageGuess.Language(text, _packs, _english);
+        _langMemo[_langMemoNext] = (text, lang);
+        _langMemoNext = (_langMemoNext + 1) % _langMemo.Length;
+        return lang;
+    }
+
+    private readonly (string? Text, string? Lang)[] _langMemo = new (string?, string?)[4];
+    private int _langMemoNext;
 
     /// <summary>
     /// D220, D234, D235: <paramref name="code"/> is corrected as itself: it has a pack (the user added it), and Spanish
@@ -584,14 +597,31 @@ public sealed class CorrectionEngine
         if (Paused || Target is null || !_o.InstantEnabled) return false;
         if (_aheadSeq == Session.LastKeySeq && _aheadGeneration == Session.Generation) return _aheadFix;
         _aheadSeq = Session.LastKeySeq; _aheadGeneration = Session.Generation;
-        _aheadFix = Session.WordAtEnd() is { } fw && LanguageAt(fw) switch
+        if (Session.WordAtEnd() is not { } fw) return _aheadFix = false;
+        // D238 (user: "typing is still stuck and slow to see the letter that I type"): the language is worked out once per
+        // word, at its first letter, not again at every key. Weighing the whole paragraph with both dictionaries (D220) on
+        // every key made about 300 KB of garbage per key; the collections that followed held the keyboard hook, which runs
+        // in this process, and every key with it. The words before the one being typed decide the language anyway.
+        if (_aheadLangGeneration != Session.Generation || _aheadLangStart != fw.Start)
+        {
+            _aheadLangGeneration = Session.Generation;
+            _aheadLangStart = fw.Start;
+            _aheadLang = LanguageAt(fw);
+            _aheadOnlyRemembered = _aheadLang is not null && OnlyRemembered(fw);
+        }
+        _aheadFix = _aheadLang switch
         {
             null => RawFix(fw, _instant),
-            { } code when Corrects(code) => OnlyRemembered(fw) ? null : RawFix(fw, _instantFor[code]),
+            { } code when Corrects(code) => _aheadOnlyRemembered ? null : RawFix(fw, _instantFor[code]),
             _ => null,
         } is not null;
         return _aheadFix;
     }
+
+    private long _aheadLangGeneration = -1;
+    private int _aheadLangStart = -1;
+    private string? _aheadLang;
+    private bool _aheadOnlyRemembered;
 
     /// <summary>
     /// D156: Enter is held. Its word is fixed now, on its own line, as the Enter would have had it fixed after; the
