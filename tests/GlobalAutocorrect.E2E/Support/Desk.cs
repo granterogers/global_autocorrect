@@ -231,8 +231,9 @@ public sealed class AppUnderTest : IDisposable
         _label = label ?? caller;
         Directory.CreateDirectory(DataDir);
         seed?.Invoke(DataDir);
+        // D234 made Spanish a language the user adds; the stress messages hold Spanish lines (D220), so this user has.
         File.WriteAllText(Path.Combine(DataDir, "settings.json"),
-            $$"""{ "FirstRunDone": true, "StartWithWindows": false, "PredictionEnabled": {{(prediction ? "true" : "false")}} }""");
+            $$"""{ "FirstRunDone": true, "StartWithWindows": false, "PredictionEnabled": {{(prediction ? "true" : "false")}}, "Languages": ["en", "es"] }""");
         // GA_E2E_APP: a copy of the build outside the repo, so a rebuild during the run can't hit a locked exe.
         string exe = Environment.GetEnvironmentVariable("GA_E2E_APP") is { } dir
             ? Path.Combine(dir, "GlobalAutocorrect.exe")
