@@ -287,3 +287,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D235 (9.3, 1.9, 11.4):** Any of 31 languages can be added in Settings (Clean-up, Languages); each but Spanish is a download of about 1 MB, made only then, checked by SHA-256. The engine, detection and AI prompt now work for any added language. Packs built and published by `languages.yml`. 18 tests.
 - **D236 (8.5, 13.x):** Report a problem (tray and report shortcut): paste what it wrote, what you wanted, a screenshot or a description. "Teach it" adds rules on this PC only (Dictionary page lists them); "Report a bug" shows everything, sends on Send to a Cloudflare relay (`relay/`, set by the brain's `reportUrl`) that files a private issue. 17 tests plus relay tests.
 - **D237 (4.6.b):** Typing stalls since D218: `ActiveTypingMs` back to 1.5 s through the Brain gate.
+- **D238 (4.5.a):** Brain: `cheesr=cheers` instant fix (stress run 108 damage), via brain-candidate.
