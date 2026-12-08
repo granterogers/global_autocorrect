@@ -45,6 +45,9 @@ internal sealed class FakeServices : ISettingsService, IStatusSource, IDisposabl
         return Task.CompletedTask;
     }
 
+    // D236: taught rules, in memory.
+    public GlobalAutocorrect.Core.Feedback.PersonalRules Rules { get; } = new(null);
+
     public bool Paused => Settings.Paused;
     public ServerState ModelState { get; set; } = ServerState.Ready;
     public ServerInfo? ModelInfo { get; set; } = new(true, "CUDA0 (NVIDIA RTX PRO 2000)", 43, 43, false);

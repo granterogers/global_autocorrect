@@ -1,0 +1,15 @@
+# D236: the bug-report relay (relay/worker.js), deployed by .github/workflows/relay.yml.
+name = "global-autocorrect-reports"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+REPORTS_REPO = "granterogers/global_autocorrect-reports"
+
+# At most 10 reports a minute from one address.
+[[unsafe.bindings]]
+name = "LIMITER"
+type = "ratelimit"
+namespace_id = "2360"
+simple = { limit = 10, period = 60 }

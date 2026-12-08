@@ -15,3 +15,5 @@ scripts/readme-images.py
 .versionignore
 # D178: the one-command installer is served from main and only fetches the latest release; it isn't in the zip.
 get.ps1
+# D236: the report relay runs on Cloudflare (relay.yml deploys it), not in the app.
+relay/

@@ -1,0 +1,88 @@
+<ui:FluentWindow x:Class="GlobalAutocorrect.App.Views.ReportWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Report a problem"
+                 Width="640" Height="760" MinWidth="520" MinHeight="560"
+                 WindowStartupLocation="CenterScreen"
+                 WindowBackdropType="Mica"
+                 ExtendsContentIntoTitleBar="True"
+                 Foreground="{DynamicResource TextPrimaryBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ui:TitleBar Grid.Row="0" Title="Report a problem" ShowMaximize="False" ShowMinimize="False" />
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,8,28,28">
+                <TextBlock Style="{StaticResource PageTitle}" Text="Report a problem" />
+                <TextBlock Style="{StaticResource PageSubtitle}" TextWrapping="Wrap"
+                           Text="Paste what went wrong, a screenshot, or just describe it. Then choose: teach this PC, or send it to us as a bug." />
+
+                <TextBlock Style="{StaticResource RowTitle}" Text="What it wrote" Margin="0,0,0,4" />
+                <ui:TextBox Text="{Binding Wrote, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"
+                            PlaceholderText="Paste the text as Global Autocorrect left it" AutomationProperties.Name="What it wrote" />
+                <TextBlock Style="{StaticResource RowTitle}" Text="What you wanted" Margin="0,12,0,4" />
+                <ui:TextBox Text="{Binding Wanted, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56"
+                            PlaceholderText="The same text, as it should be" AutomationProperties.Name="What you wanted" />
+                <TextBlock Style="{StaticResource RowTitle}" Text="Anything else?" Margin="0,12,0,4" />
+                <ui:TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="72"
+                            PlaceholderText="Describe what happened, in your own words" AutomationProperties.Name="Describe what happened" />
+
+                <!-- Screenshot: Ctrl+V anywhere in the window when the clipboard holds a picture -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,12,0,0" Padding="12">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource RowCaption}" Text="To add a screenshot, copy one (Windows key + Shift + S) and press Ctrl+V here."
+                                   TextWrapping="Wrap" Visibility="{Binding HasScreenshot, Converter={StaticResource BoolToCollapsed}}" />
+                        <Grid Visibility="{Binding HasScreenshot, Converter={StaticResource BoolToVisible}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Image x:Name="ScreenshotImage" MaxHeight="220" HorizontalAlignment="Left" Stretch="Uniform" />
+                            <ui:Button Grid.Column="1" VerticalAlignment="Top" Content="Remove" Icon="{ui:SymbolIcon Delete24}"
+                                       Command="{Binding RemoveScreenshotCommand}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Teach it: this PC only -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,16,0,0" Padding="16,14,16,14">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Teach it (this PC only)" />
+                        <TextBlock Style="{StaticResource RowCaption}" TextWrapping="Wrap" Margin="0,2,0,8"
+                                   Text="For your own preferences, like a word you always want left alone. Kept on this PC and never sent." />
+                        <TextBlock Style="{StaticResource TextBody}" TextWrapping="Wrap" Text="{Binding TeachHint}" Margin="0,0,0,10" />
+                        <ui:Button HorizontalAlignment="Left" Appearance="Primary" Icon="{ui:SymbolIcon HatGraduation24}" Content="Teach it"
+                                   Command="{Binding TeachCommand}" IsEnabled="{Binding CanTeach}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Report a bug: reviewed, then sent -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="16,14,16,14">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource RowTitle}" Text="Report a bug" />
+                        <TextBlock Style="{StaticResource RowCaption}" TextWrapping="Wrap" Margin="0,2,0,10"
+                                   Text="For something that's clearly wrong. It goes privately to the developers to fix for everyone, and anything that can be fixed on this PC is fixed now. You'll see exactly what is sent first." />
+                        <ui:Button HorizontalAlignment="Left" Icon="{ui:SymbolIcon Bug24}" Content="Report a bug…"
+                                   Command="{Binding ReviewBugCommand}" IsEnabled="{Binding CanReport}"
+                                   Visibility="{Binding ConfirmingBug, Converter={StaticResource BoolToCollapsed}}" />
+                        <StackPanel Visibility="{Binding ConfirmingBug, Converter={StaticResource BoolToVisible}}">
+                            <TextBlock Style="{StaticResource RowTitle}" Text="This is what will be sent:" Margin="0,0,0,6" />
+                            <Border Padding="10" CornerRadius="6" Background="{DynamicResource SurfaceBaseBrush}">
+                                <TextBlock Style="{StaticResource TextBody}" TextWrapping="Wrap" Text="{Binding Preview}" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <ui:Button Appearance="Primary" Icon="{ui:SymbolIcon Send24}" Content="Send" Command="{Binding SendBugCommand}" />
+                                <ui:Button Margin="8,0,0,0" Content="Cancel" Command="{Binding CancelBugCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Style="{StaticResource TextBody}" TextWrapping="Wrap" Margin="0,14,0,0" Text="{Binding Status}" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</ui:FluentWindow>

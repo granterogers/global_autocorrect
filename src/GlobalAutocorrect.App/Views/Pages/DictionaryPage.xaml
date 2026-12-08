@@ -69,5 +69,31 @@
                 </ItemsControl>
             </StackPanel>
         </Border>
+
+        <!-- D236: rules taught in Report a problem -->
+        <Border Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="16,14,16,10"
+                Visibility="{Binding HasRules, Converter={StaticResource BoolToVisible}}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource RowTitle}" Text="Your rules" />
+                <TextBlock Style="{StaticResource RowCaption}" Margin="0,2,0,10"
+                           Text="Taught in Report a problem. They stay on this PC and win over the shared word lists." />
+                <ItemsControl ItemsSource="{Binding Rules}" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Describe}" TextWrapping="Wrap" />
+                                <ui:Button Grid.Column="1" Margin="8,0,0,0" Appearance="Secondary" Icon="{ui:SymbolIcon Delete24}" Content="Remove"
+                                           Command="{Binding DataContext.RemoveRuleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                           CommandParameter="{Binding}" AutomationProperties.Name="{Binding Describe}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Page>

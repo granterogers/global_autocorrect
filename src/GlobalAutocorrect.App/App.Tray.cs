@@ -27,6 +27,8 @@ public partial class App
         _tray = new TrayController(Host, Path.Combine(AppHost.AssetsDir, "icons"));
         _tray.Start();
         _tray.OpenSettingsRequested += OpenSettings;   // T9.3: double click and the "Settings…" menu item
+        _tray.ReportRequested += OpenReport;   // D236
+        Host.ReportRequested += () => Dispatcher.BeginInvoke(OpenReport);   // D236: the report shortcut
         Exit += (_, _) =>
         {
             _tray?.Dispose();

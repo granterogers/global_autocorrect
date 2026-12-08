@@ -72,6 +72,7 @@ out.append("\n## Other sections\n")
 out.append("- `write`: per program, `\"retype\"`, `\"arrows\"` or `\"same-line\"` (D102, D201): how fixes are typed there (`same-line`: arrows, fixes on the caret's own line only). A program with a rule is never placed (D200).")
 out.append("- `prompt`: the AI's instructions and examples (D111: check with brain-eval first).")
 out.append("- `promptSpanish`: the same for a sentence that reads as Spanish (D220; built in: `PromptTemplate.Spanish`). Same shape and checks as `prompt`.")
+out.append("- `reportUrl`: where \"Report a problem\" sends a bug report the user chose to send (D236): the Cloudflare relay (`relay/`), https on the default port only. Without it reports wait in each PC's outbox; once set they go within 15 minutes.")
 out.append("- `apps`, `mistakes`, `pcs`: counts learnt on PCs (D103, D138), written by `scripts/publish-learning.ps1`. Not edited by hand.")
 
 open('brain/README.md', 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')

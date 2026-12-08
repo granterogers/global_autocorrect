@@ -271,6 +271,7 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
                 if (hardProtected || (t.IsProtected && e.Kind != EditKind.Spacing)) return RejectReason.TouchesProtectedToken;
                 if (isPersonalWord(t.Text)) return RejectReason.PersonalDictionary;
                 if (Learning.WordLists.NeverChange.Contains(Trim(t.Text))) return RejectReason.PersonalDictionary;   // D175: the brain's never-change words
+                if (Feedback.PersonalRules.Active.Keeps(Trim(t.Text))) return RejectReason.PersonalDictionary;   // D236: the user's own
             }
             // D173: nothing above touched a number, URL, email or mention, so one in the replacement is new ("3pm" → "4pm"
             // arrives as a deletion and an insertion, "at" → "at 7" as an insertion).

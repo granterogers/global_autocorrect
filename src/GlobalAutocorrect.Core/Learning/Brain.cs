@@ -55,6 +55,12 @@ public sealed record BrainFile
     public BrainPrompt? PromptSpanish { get; init; }
 
     /// <summary>
+    /// D236: where "Report a bug" sends a report the user chose to send (the relay that files it privately for the
+    /// developers). Null: reports wait in this PC's outbox and go once it is set. Only an https address is used.
+    /// </summary>
+    public string? ReportUrl { get; init; }
+
+    /// <summary>
     /// D175: changes to the word lists the correction layers use (<see cref="WordLists"/>), by list name: entries added and
     /// taken out. A change goes out only after scripts/brain-eval.ps1 shows it scores at least as well (like the prompt).
     /// </summary>
@@ -165,6 +171,7 @@ public static class Brain
             Tuning = Collect(b.Tuning, t => TryRange(t.Key, out _, out _) && double.IsFinite(t.Value), StringComparer.OrdinalIgnoreCase),
             Prompt = PromptOk(b.Prompt) ? b.Prompt : null,
             PromptSpanish = PromptOk(b.PromptSpanish) ? b.PromptSpanish : null,   // D220
+            ReportUrl = Uri.TryCreate(b.ReportUrl, UriKind.Absolute, out var report) && report.Scheme == Uri.UriSchemeHttps && report.IsDefaultPort && string.IsNullOrEmpty(report.UserInfo) ? b.ReportUrl : null,   // D236
             Words = Collect(b.Words, w => WordLists.ChangeOk(w.Key, w.Value), StringComparer.OrdinalIgnoreCase),   // D175   // D111: an unusable prompt is left out, the rest kept
             Write = Collect(b.Write, w => w.Key.Length is > 0 and <= 64 && w.Value is not null && WriteModes.Contains(w.Value), StringComparer.OrdinalIgnoreCase),
             Pcs = Collect(b.Pcs, p => IsPcId(p.Key) && p.Value is not null, StringComparer.Ordinal)

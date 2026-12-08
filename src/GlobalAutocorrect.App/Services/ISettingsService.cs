@@ -27,6 +27,9 @@ public interface ISettingsService
     /// <summary>D235: downloads and installs a language's pack; throws when it can't.</summary>
     Task InstallLanguageAsync(string code, CancellationToken ct) => Task.CompletedTask;
 
+    /// <summary>D236: the rules taught in "Report a problem", kept on this PC only.</summary>
+    GlobalAutocorrect.Core.Feedback.PersonalRules Rules => GlobalAutocorrect.Core.Feedback.PersonalRules.Active;
+
     /// <summary>Settings changed (by us, a shortcut or the tray). Can fire on any thread.</summary>
     event Action? Changed;
 }

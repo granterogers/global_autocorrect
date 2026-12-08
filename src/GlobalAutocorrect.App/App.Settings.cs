@@ -8,6 +8,27 @@ namespace GlobalAutocorrect.App;
 public partial class App
 {
     private SettingsWindow? _settingsWindow;
+    private ReportWindow? _reportWindow;
+
+    /// <summary>
+    /// D236: opens "Report a problem" (tray menu, the report shortcut). One at a time; the program the user was typing
+    /// in is noted now, before the window takes the focus.
+    /// </summary>
+    public void OpenReport()
+    {
+        if (_reportWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var window = new ReportWindow(new ViewModels.ReportViewModel(Services, Host.LastProgram));
+        ThemeService.Watch(window);
+        window.Closed += (_, _) => _reportWindow = null;
+        _reportWindow = window;
+        window.Show();
+        window.Activate();
+    }
     private AppHostServices? _services;
 
     /// <summary>The host as the settings and first-run windows see it (settings, live status).</summary>

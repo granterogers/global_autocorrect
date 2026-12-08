@@ -1,0 +1,46 @@
+# D236: tests and deploys the bug-report relay (relay/worker.js) to the developer's Cloudflare account. App users need
+# no account; the app finds the relay through the brain's "reportUrl". Until the secrets below exist the deploy step
+# is skipped and reports wait in each PC's outbox.
+#   CLOUDFLARE_API_TOKEN   Cloudflare API token with "Edit Cloudflare Workers"
+#   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account's id
+#   REPORTS_TOKEN          GitHub fine-grained token: Issues and Contents read/write on the reports repository only
+name: Report relay
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['relay/**', '.github/workflows/relay.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Test
+        run: node relay/worker.test.mjs
+      - name: Check secrets
+        id: secrets
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GH: ${{ secrets.REPORTS_TOKEN }}
+        run: |
+          if [ -n "$CF" ] && [ -n "$GH" ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"; else echo "Secrets not set yet: not deployed." >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Deploy
+        if: steps.secrets.outputs.ready == 'yes'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: relay
+          secrets: |
+            REPORTS_TOKEN
+        env:
+          REPORTS_TOKEN: ${{ secrets.REPORTS_TOKEN }}

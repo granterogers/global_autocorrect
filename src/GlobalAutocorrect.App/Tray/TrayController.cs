@@ -41,6 +41,9 @@ public sealed class TrayController : IDisposable
     /// <summary>Double click on the tray icon, or "Settings…" in its menu. The settings window subscribes (T9.3).</summary>
     public event Action? OpenSettingsRequested;
 
+    /// <summary>D236: "Report a problem…" in the tray menu.</summary>
+    public event Action? ReportRequested;
+
     /// <summary>The tooltip for the current state (8.2).</summary>
     public static string TooltipFor(bool paused) => paused ? $"{AppName} — paused" : $"{AppName} — on";
 
@@ -126,7 +129,10 @@ public sealed class TrayController : IDisposable
 
         var menu = new ContextMenu { MinWidth = 200 };
         menu.Items.Add(_pauseItem);
+        var report = new Wpf.Ui.Controls.MenuItem { Header = "Report a problem…", Icon = new SymbolIcon(SymbolRegular.Bug24) };   // D236
+        report.Click += (_, _) => ReportRequested?.Invoke();
         menu.Items.Add(settings);
+        menu.Items.Add(report);
         menu.Items.Add(new Separator());
         menu.Items.Add(quit);
         menu.Closed += (_, _) => _menuOwner?.Hide();

@@ -102,6 +102,52 @@ public sealed class AppHost : IAsyncDisposable
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
+    // ---- D236: "Report a problem" ----
+
+    /// <summary>D236: the report shortcut was pressed: the app opens "Report a problem".</summary>
+    public event Action? ReportRequested;
+
+    /// <summary>D236: the rules the user taught this PC (my-rules.json), used by every layer at once.</summary>
+    public Core.Feedback.PersonalRules Rules { get; private set; } = Core.Feedback.PersonalRules.Active;
+
+    /// <summary>D236: bug reports the user chose to send, waiting for the relay.</summary>
+    public Core.Feedback.BugOutbox Outbox => _outbox ??= new Core.Feedback.BugOutbox(Path.Combine(DataDir, "outbox"));
+    private Core.Feedback.BugOutbox? _outbox;
+    private string? _reportUrl;
+    private readonly HttpClient _reportHttp = new() { Timeout = TimeSpan.FromSeconds(60) };
+    private int _sendingReports;
+
+    /// <summary>D236: the program the user was last typing in (before the report window took the focus).</summary>
+    public string? LastProgram => Target?.LastSnapshot?.ProcessName;
+
+    /// <summary>D236: the dictionaries' view of a word, for turning "wrote / wanted" into rules.</summary>
+    public bool IsKnownWord(string w) => (_speller?.IsValid(w) ?? false) || Dictionary.Contains(w);
+
+    /// <summary>D236: what the app did in the last 90 seconds (D126; never text).</summary>
+    public IReadOnlyList<string> RecentEvents() => Recent.Snapshot();
+
+    /// <summary>D236: queues a report the user chose to send, and sends what waits if the relay is set.</summary>
+    public void SendReport(Core.Feedback.BugReport report)
+    {
+        Outbox.Add(report);
+        Diagnose($"report: a bug report was queued to send, {report.RecentEvents.Count} events, screenshot={(report.ScreenshotPng is not null ? "yes" : "no")} (D236)");
+        _ = SendReportsAsync();
+    }
+
+    /// <summary>D236: sends the outbox to the brain's relay address, one run at a time; quietly retried later if it fails.</summary>
+    public async Task SendReportsAsync()
+    {
+        if (_reportUrl is null || !Uri.TryCreate(_reportUrl, UriKind.Absolute, out var relay)) return;
+        if (Interlocked.Exchange(ref _sendingReports, 1) == 1) return;
+        try
+        {
+            int sent = await Outbox.SendAsync(relay, _reportHttp, CancellationToken.None).ConfigureAwait(false);
+            if (sent > 0) Diagnose($"report: {sent} bug reports sent (D236)");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException) { Diagnose($"report: sending waits ({e.GetType().Name}, D236)"); }
+        finally { Volatile.Write(ref _sendingReports, 0); }
+    }
+
     private int _mismatchLines;
     private int _dropLines;   // D91
     private int _writeLines;   // D151
@@ -283,6 +329,8 @@ public sealed class AppHost : IAsyncDisposable
         _packs = await LoadPacksAsync();   // D235
         _ngram = NgramModel.FromAssets(AssetsDir);
         LoadPhrases();   // D142
+        Rules = new Core.Feedback.PersonalRules(Path.Combine(DataDir, "my-rules.json"));   // D236
+        Core.Feedback.PersonalRules.Active = Rules;
         Phrases.Enabled = Settings.LearnPhrases;
         Predictor = new Predictor(_ngram, History) { Enabled = Settings.PredictionEnabled, MinNextShare = Settings.NextWordShare, Phrases = Phrases };   // D80, D142
         Predictor.ModelNext = ModelNext;   // D159: the model's reading of the sentence, within its time limit
@@ -407,6 +455,8 @@ public sealed class AppHost : IAsyncDisposable
         WordLists.Apply(b.Words);   // D175: the word lists, the same way
         _brainPrompt = b.Prompt?.ToTemplate();   // D111
         _brainPromptEs = b.PromptSpanish?.ToTemplate();   // D220
+        _reportUrl = b.ReportUrl;   // D236
+        if (_reportUrl is not null && Outbox.Waiting > 0) _ = SendReportsAsync();
     }
 
     /// <summary>The engine is rebuilt only when the brain changed a value it runs with; on the UI thread, like a settings change.</summary>
@@ -583,8 +633,8 @@ public sealed class AppHost : IAsyncDisposable
         }
         else if (name == "report")
         {
-            string? saved = SaveReport();   // D126
-            Say(saved is null ? "Couldn't save the report." : $"Noted at {DateTime.Now:HH:mm:ss}: what the app did in the last 90 seconds is saved (no text).");
+            SaveReport();   // D126: kept on this PC as before
+            ReportRequested?.Invoke();   // D236: and the "Report a problem" window opens
         }
         else if (name == "undo")
         {

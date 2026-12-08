@@ -24,12 +24,17 @@ public sealed partial class DictionaryViewModel : ObservableObject, IDisposable
     {
         _settings = settings;
         _settings.Dictionary.Changed += OnDictionaryChanged;
+        _settings.Rules.Changed += OnDictionaryChanged;
         Refresh();
     }
 
     /// <summary>The words that match the search box, in alphabetical order.</summary>
     public ObservableCollection<string> Words { get; } = [];
     public bool HasError => Error.Length > 0;
+
+    /// <summary>D236: the rules taught in "Report a problem" (this PC only), newest first.</summary>
+    public ObservableCollection<Core.Feedback.PersonalRule> Rules { get; } = [];
+    public bool HasRules => Rules.Count > 0;
 
     partial void OnSearchChanged(string value) => Reload();
     partial void OnNewWordChanged(string value) => Error = "";
@@ -66,6 +71,22 @@ public sealed partial class DictionaryViewModel : ObservableObject, IDisposable
         EmptyText = all.Count == 0
             ? "No words yet. Add one above, or undo a correction and that word is added for you."
             : "No words match your search.";
+
+        var rules = _settings.Rules.Items.Reverse().ToList();
+        if (!rules.SequenceEqual(Rules))
+        {
+            Rules.Clear();
+            foreach (var r in rules) Rules.Add(r);
+        }
+        OnPropertyChanged(nameof(HasRules));
+    }
+
+    [RelayCommand]
+    private void RemoveRule(Core.Feedback.PersonalRule? rule)
+    {
+        if (rule is null) return;
+        _settings.Rules.Remove(rule);
+        Reload();
     }
 
     [RelayCommand]
@@ -96,5 +117,9 @@ public sealed partial class DictionaryViewModel : ObservableObject, IDisposable
         Reload();
     }
 
-    public void Dispose() => _settings.Dictionary.Changed -= OnDictionaryChanged;
+    public void Dispose()
+    {
+        _settings.Dictionary.Changed -= OnDictionaryChanged;
+        _settings.Rules.Changed -= OnDictionaryChanged;
+    }
 }

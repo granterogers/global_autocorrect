@@ -41,6 +41,9 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         if (previousWord is not null && speller.IsValid(previousWord + word)) return null;   // D27: leave the space to the AI
         // 4.3.c, in order: valid, personal, capitalised mid-sentence, digits, URL/email/code-like.
         if (word.Length < 2) return null;
+        // D236: the user's own rules, taught on this PC, before anything else (a real word too: "Hose" → "Jose").
+        if (Feedback.PersonalRules.Active.Keeps(word)) return null;
+        if (!Foreign && Feedback.PersonalRules.Active.TryFix(word, out var taught)) return MatchCase(word, taught);
         if (Learning.WordLists.NeverChange.Contains(word)) return null;   // D175
         if (speller.IsValid(word)) return null;
         if (isPersonalWord(word)) return null;
