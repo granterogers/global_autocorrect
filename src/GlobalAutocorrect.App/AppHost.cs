@@ -246,7 +246,7 @@ public sealed class AppHost : IAsyncDisposable
         _speller = HunspellSpellChecker.FromAssets(AssetsDir);
         _suggester = SymSpellSuggester.FromAssets(AssetsDir);
         try { (_spellerEs, _suggesterEs) = await spanish; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or FormatException) { Diagnose("spanish: dictionary not loaded (D220)"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or FormatException) { Diagnose("Spanish: dictionary not loaded (D220)"); }
         _ngram = NgramModel.FromAssets(AssetsDir);
         LoadPhrases();   // D142
         Phrases.Enabled = Settings.LearnPhrases;
