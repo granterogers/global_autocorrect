@@ -5,7 +5,8 @@
 # run has its own seeds, so no two runs type the same thing; the seed is in the log, so a failure can be replayed.
 # A failure opens an issue (or adds to the open one) with the scores and what was damaged: synthetic text only.
 # Stress v2.0 (user, 2026-12-07): the human typist (D219), Spanish (D220), lag budgets (D225), and its trip-ups:
-# clicks into the text, Ctrl+Z, paste, select-all and retype (D226).
+# clicks into the text, Ctrl+Z, paste, select-all and retype (D226); fast, steady and slow typists, and selections with
+# Shift+arrows and a double click (D230).
 name: Stress v2.0
 
 on:

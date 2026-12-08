@@ -122,6 +122,16 @@ public static class Desk
         SendInputWriter.Send([Mouse(0x0002), Mouse(0x0004)]);   // MOUSEEVENTF_LEFTDOWN, LEFTUP
     }
 
+    /// <summary>D230: a double click (selects the word under it), the two clicks well inside the double-click time.</summary>
+    public static void DoubleClickAt(int x, int y)
+    {
+        SetCursorPos(x, y);
+        Thread.Sleep(40);
+        SendInputWriter.Send([Mouse(0x0002), Mouse(0x0004)]);
+        Thread.Sleep(90);
+        SendInputWriter.Send([Mouse(0x0002), Mouse(0x0004)]);
+    }
+
     private static INPUT Mouse(uint flags) => new() { type = 0, U = new InputUnion { mi = new MOUSEINPUT { dwFlags = flags } } };
 
     /// <summary>D198: the first non-null result of <paramref name="find"/> within <paramref name="ms"/>, or null.</summary>

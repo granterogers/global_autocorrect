@@ -78,10 +78,50 @@ public sealed class RealTypingTests
     private static readonly bool SpanishToo = Environment.GetEnvironmentVariable("GA_RT_SPANISH") != "0";
 
     /// <summary>The field as the typist sees it (null: it can't be read mid-run), and the app whose suggestion they watch.</summary>
+    /// <summary>
+    /// D230 (user: "the mix of speeds … as completely across the spectrum of how people would use it as possible"): how
+    /// fast this typist is. Key held (ms), gap after a key (ms), a short think after one word in <c>ThinkEvery</c> (ms), and
+    /// the share of the message typed (a slow typist writes less, so a run still fits its time).
+    /// </summary>
+    private sealed record Pace(string Name, int HoldMin, int HoldMax, int GapMin, int GapMax, int ThinkEvery, int ThinkMin, int ThinkMax, double Keep, bool Bursts)
+    {
+        public static readonly Pace Fast = new("fast ~100 wpm", 15, 45, 45, 140, 10, 300, 900, 1.0, true);
+        public static readonly Pace Steady = new("steady ~50 wpm", 30, 80, 120, 260, 6, 400, 1200, 0.6, true);
+        public static readonly Pace Slow = new("slow ~28 wpm, hunt and peck", 40, 120, 220, 480, 4, 500, 1400, 0.4, false);
+    }
+
+    /// <summary>
+    /// D230: the release gate types fast (the hardest race for the fixes); the stress runs (GA_RT_CHAOS=1) give each editor
+    /// a pace by its seed: 40 % fast, 35 % steady, 25 % slow. GA_RT_PACE=fast|steady|slow sets one for every run.
+    /// </summary>
+    private static Pace PaceFor(int seed, string editor)
+    {
+        switch (Environment.GetEnvironmentVariable("GA_RT_PACE"))
+        {
+            case "fast": return Pace.Fast;
+            case "steady": return Pace.Steady;
+            case "slow": return Pace.Slow;
+        }
+        if (!Chaos) return Pace.Fast;
+        int roll = new Random(seed * 31 + editor.Aggregate(17, (h, ch) => h * 31 + ch)).Next(100);
+        return roll < 40 ? Pace.Fast : roll < 75 ? Pace.Steady : Pace.Slow;
+    }
+
+    /// <summary>D230: the first lines of the script, about <see cref="Pace.Keep"/> of its letters, two lines at least.</summary>
+    private static Script Trimmed(Script script, Pace pace)
+    {
+        if (pace.Keep >= 1 || script.Lines.Count <= 2) return script;
+        int total = script.Lines.Sum(l => l.Noisy.Length), kept = 0, n = 0;
+        while (n < script.Lines.Count && (n < 2 || kept + script.Lines[n].Noisy.Length <= total * pace.Keep)) kept += script.Lines[n++].Noisy.Length;
+        return script with { Lines = script.Lines.Take(n).ToList(), InnerBreaks = script.InnerBreaks.Take(n).ToList() };
+    }
+
     private sealed record Eyes(int AppPid, Func<string>? Read)
     {
         public int Looked, Tabbed, Kept, TakenBack, MarksAfter, Unclear, Escaped, LookedBack, Retyped;
         public int Clicked, Undid, Pasted, Redone, Reselected;   // D226
+        public int SelectRetyped, DoubleClicked;   // D230
+        public Pace Pace { get; init; } = Pace.Fast;
         /// <summary>D229: false where the field read ends above more text (the email page's signature).</summary>
         public bool EndIsField { get; init; } = true;
         public volatile int Line, At;   // where the typist is, for a stuck run's report
@@ -282,11 +322,12 @@ public sealed class RealTypingTests
         // D126: each repeat of an editor is typed with its own seed, so a nightly run of several repeats covers many rhythms.
         int seed = (run.Contains('-') && int.TryParse(run[(run.LastIndexOf('-') + 1)..], out int n) ? n : 1)
                    + (int.TryParse(Environment.GetEnvironmentVariable("GA_RT_SEED"), out int slot) ? slot * 100 : 0);   // nightly: each slot its own
-        var script = ScriptFor(seed);
+        var pace = PaceFor(seed, editor);   // D230
+        var script = Trimmed(ScriptFor(seed), pace);
         var misbehave = new Misbehaviour(seed);
         using var llm = new MockLlm(t => Adversary ? misbehave.Apply(Oracle(script, t)) : Oracle(script, t));
         using var app = new AppUnderTest(llm, prediction: Human, label: $"realtyping-{run}", seed: Human ? d => LearnPhrases(d, script) : null);
-        Eyes Look(Func<string>? read) => new(app.ProcessId, Human ? read : null) { EndIsField = editor != "email" };
+        Eyes Look(Func<string>? read) => new(app.ProcessId, Human ? read : null) { EndIsField = editor != "email", Pace = pace };
         Eyes eyes = Look(null);
         // D219 (sandbox: a run sat for 40 minutes and left nothing behind): a run still going after 8 minutes leaves a
         // screenshot, the app's state and where the typist is, whatever call it is stuck in.
@@ -384,9 +425,9 @@ public sealed class RealTypingTests
         {
             // D219: what the typist did with the suggestions, and the longest any of their keys waited behind the app.
             var (keysMax, enterMax, hookP95, hookMax) = Held(app);
-            string human = $"| {run} | {eyes.Looked} | {eyes.Tabbed} | {eyes.Kept} | {eyes.MarksAfter} | {eyes.TakenBack} | {eyes.Unclear} | {eyes.Escaped} | {eyes.LookedBack} | {eyes.Retyped} | {eyes.Clicked} | {eyes.Undid} ({eyes.Redone} put back) | {eyes.Pasted} | {eyes.Reselected} | {keysMax:F0} | {enterMax:F0} | {hookP95:F0} | {hookMax:F0} |\n";
+            string human = $"| {run} | {eyes.Looked} | {eyes.Tabbed} | {eyes.Kept} | {eyes.MarksAfter} | {eyes.TakenBack} | {eyes.Unclear} | {eyes.Escaped} | {eyes.LookedBack} | {eyes.Retyped} | {eyes.Clicked} | {eyes.Undid} ({eyes.Redone} put back) | {eyes.Pasted} | {eyes.Reselected} | {eyes.SelectRetyped} | {eyes.DoubleClicked} | {eyes.Pace.Name} | {keysMax:F0} | {enterMax:F0} | {hookP95:F0} | {hookMax:F0} |\n";
             string hp = Path.Combine(Desk.Repo, "artifacts", "realtyping", "human.md");
-            if (!File.Exists(hp)) File.WriteAllText(hp, "| editor | looked | Tab | kept | mark after | taken back | unclear | Escape | looked back | retyped | clicked | Ctrl+Z | pasted | select-all | keys held max ms | Enter held max ms | hook p95 ms | hook max ms (D225) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+            if (!File.Exists(hp)) File.WriteAllText(hp, "| editor | looked | Tab | kept | mark after | taken back | unclear | Escape | looked back | retyped | clicked | Ctrl+Z | pasted | select-all | select+retype | double-click | pace (D230) | keys held max ms | Enter held max ms | hook p95 ms | hook max ms (D225) |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
             File.AppendAllText(hp, human);
             TestContext.Current.SendDiagnosticMessage($"{run}: human {human.Trim()}");
             int enterBudget = editor is "chat" ? EnterSendsBudgetMs : EnterBudgetMs;
@@ -582,6 +623,7 @@ public sealed class RealTypingTests
 
     private static void TypeLikeAPerson(Script script, int seed, bool shiftBreaks = false, Eyes? eyes = null)
     {
+        var pace = eyes?.Pace ?? Pace.Fast;   // D230
         var rnd = new Random(seed);
         var habits = new Random(seed * 7919);   // its own stream, so seed 1 without chaos types exactly as before
         var glances = new Random(seed * 104729);   // D219: the human typist's own, so the others type as before
@@ -601,7 +643,7 @@ public sealed class RealTypingTests
                     Tap((ushort)(VkKeyScanExW(wrong, hkl) & 0xFF), rnd);
                     Tap(0x08, rnd);   // Backspace
                 }
-                if (Chaos && burst == 0 && habits.Next(60) == 0) burst = habits.Next(6, 16);
+                if (Chaos && pace.Bursts && burst == 0 && habits.Next(60) == 0) burst = habits.Next(6, 16);
                 short scan = VkKeyScanExW(ch, hkl);
                 int mods = scan >> 8;
                 if (scan == -1 || (mods & ~1) != 0) new SendInputWriter(0).Type(ch.ToString());   // not on the keyboard: as text
@@ -611,7 +653,7 @@ public sealed class RealTypingTests
                     bool shift = (mods & 1) != 0;
                     if (shift) { Press(0x10, up: false); Thread.Sleep(rnd.Next(20, 70)); }
                     Press(vk, up: false);
-                    Thread.Sleep(rnd.Next(15, 45));
+                    Thread.Sleep(rnd.Next(pace.HoldMin, pace.HoldMax));
                     Press(vk, up: true);
                     if (shift && Chaos && char.IsUpper(ch) && habits.Next(6) == 0)
                     {
@@ -622,8 +664,8 @@ public sealed class RealTypingTests
                     else if (shift) { Thread.Sleep(rnd.Next(5, 50)); Press(0x10, up: true); }
                 }
                 if (burst > 0) { burst--; Thread.Sleep(rnd.Next(15, 40)); }
-                else Thread.Sleep(rnd.Next(45, 140));
-                if (ch == ' ' && rnd.Next(10) == 0) Thread.Sleep(rnd.Next(300, 900));   // a short think, never 1.5 s (4.6.b)
+                else Thread.Sleep(rnd.Next(pace.GapMin, pace.GapMax));
+                if (ch == ' ' && rnd.Next(pace.ThinkEvery) == 0) Thread.Sleep(rnd.Next(pace.ThinkMin, pace.ThinkMax));   // a short think, never 1.5 s (4.6.b)
                 if (Chaos && ch == ' ' && habits.Next(14) == 0) Thread.Sleep(habits.Next(1600, 3000));   // a real pause mid-message
                 if (ch == ' ' && eyes?.Read is { } look) at = TripUp(eyes, look, script.Lines[l], at, l == 0, eyes.EndIsField, trips, rnd);   // D219, D226
                 // D219: a person stops now and then when a sentence is done (to think, or read it over).
@@ -732,7 +774,7 @@ public sealed class RealTypingTests
     {
         int roll = trips.Next(40);
         // D228: the D226 trip-ups (click, Ctrl+Z, paste, select-all) are Stress v2.0's (GA_RT_CHAOS=1), not the release gate's.
-        if (roll is >= 2 and <= 5 && !Chaos) return spaceAt;
+        if (roll is >= 2 and <= 7 && !Chaos) return spaceAt;   // D230: the selections too
         int start = line.Noisy.LastIndexOf(' ', Math.Max(0, spaceAt - 1)) + 1;
         if (start >= spaceAt) return spaceAt;
         string word = line.Noisy[start..spaceAt];
@@ -833,6 +875,27 @@ public sealed class RealTypingTests
             Desk.Type(again, rnd.Next(55, 100));
             eyes.Reselected++;
             Thread.Sleep(rnd.Next(200, 500));
+        }
+        else if (roll == 6 && wi < c.Length && c[wi] == word && word.All(char.IsLetter) && word.Length >= 2)
+        {
+            // D230: the word just typed and its space selected with Shift+Left, then typed over (the selection replaced).
+            if (!AtEnd(out _)) return spaceAt;
+            Press(0x10, up: false);
+            for (int i = 0; i <= word.Length; i++) Tap(0x25, rnd);   // Shift+Left
+            Press(0x10, up: true);
+            Thread.Sleep(trips.Next(250, 700));
+            Desk.Type(word + " ", rnd.Next(60, 110));
+            eyes.SelectRetyped++;
+        }
+        else if (roll == 7 && spaceAt >= 10 && endIsField)
+        {
+            // D230: a word a little way back double-clicked (selected with the mouse), looked at, then back to the end.
+            if (!AtEnd(out _) || CaretNow() is not { } caret || caret.Height <= 0) return spaceAt;
+            int back = trips.Next(30, 70);
+            Desk.DoubleClickAt(caret.X - back, caret.Y + caret.Height / 2);
+            Thread.Sleep(trips.Next(300, 900));
+            CtrlEnd(rnd);
+            eyes.DoubleClicked++;
         }
         return spaceAt;
     }

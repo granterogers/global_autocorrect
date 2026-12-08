@@ -311,7 +311,7 @@ It prefers leaving a mistake to changing something you meant. That's why wrong c
 
 ## Apps tested
 
-Every app below is typed into for real by an automated test: emails with a greeting, paragraphs and a sign-off, chat lines, lists and one-line replies, full of typos, typed like a person (with pauses and slips), while a stand-in AI answers. The test counts every fix that lands and fails on any damage. Apps that need no sign-in are installed every night on a fresh GitHub computer that is thrown away afterwards, from installers checked against their publishers' signatures (`scripts/fetch-test-apps.ps1`); `scripts/sandbox-e2e.ps1 -Apps … -Shapes` runs the same test in Windows Sandbox on a PC. The web editors also run on every release. Word is the one app tested on a real PC, as it needs an Office licence.
+Every app below is typed into for real by an automated test: emails with a greeting, paragraphs and a sign-off, chat lines, lists and one-line replies, full of typos, typed like a person (fast, steady and slow typists, with pauses and slips, suggestions taken with Tab, clicks, selections, Ctrl+Z and paste), while a stand-in AI answers. The test counts every fix that lands and fails on any damage. Apps that need no sign-in are installed every night on a fresh GitHub computer that is thrown away afterwards, from installers checked against their publishers' signatures (`scripts/fetch-test-apps.ps1`); `scripts/sandbox-e2e.ps1 -Apps … -Shapes` runs the same test in Windows Sandbox on a PC. The web editors also run on every release. Word is the one app tested on a real PC, as it needs an Office licence.
 
 | App | What draws the text | Result |
 |---|---|---|
