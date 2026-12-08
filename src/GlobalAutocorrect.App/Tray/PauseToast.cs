@@ -44,7 +44,7 @@ public sealed class PauseToast
 
         var badge = new Border
         {
-            Width = 36, Height = 36, CornerRadius = new CornerRadius(18), VerticalAlignment = VerticalAlignment.Center,
+            Width = 32, Height = 32, CornerRadius = new CornerRadius(16), VerticalAlignment = VerticalAlignment.Center,
             Background = new SolidColorBrush(Color.FromArgb(0x33, accent.R, accent.G, accent.B)),
             Child = new SymbolIcon(paused ? SymbolRegular.Pause24 : SymbolRegular.Play24)
             {
@@ -70,7 +70,7 @@ public sealed class PauseToast
         hint.Children.Add(Words(text.After, sub));
 
         var words = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(new TextBlock { Text = text.Title, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(fg) });
+        words.Children.Add(new TextBlock { Text = text.Title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(fg) });
         words.Children.Add(hint);
 
         var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -80,7 +80,7 @@ public sealed class PauseToast
         var shell = new Border
         {
             Margin = new Thickness(16),   // room for the shadow
-            Padding = new Thickness(16, 12, 20, 12),
+            Padding = new Thickness(14, 10, 18, 10),
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x99, accent.R, accent.G, accent.B)),
@@ -88,13 +88,19 @@ public sealed class PauseToast
             Effect = new DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = dark ? 0.5 : 0.22, Color = Colors.Black },
             Child = row,
             RenderTransform = new TranslateTransform(0, 14),
+            // D240 (user's screenshot: a card several times the size of its two lines): the card hugs its content, and the
+            // window is exactly the card's size (below), whatever size the theme gives a new window.
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
         };
+        shell.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
         var w = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
-            Focusable = false, IsHitTestVisible = false, SizeToContent = SizeToContent.WidthAndHeight,
+            Focusable = false, IsHitTestVisible = false, SizeToContent = SizeToContent.Manual,
+            MinWidth = 0, MinHeight = 0, Width = shell.DesiredSize.Width, Height = shell.DesiredSize.Height,
             Content = shell, Opacity = 0, FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
         };
         w.SourceInitialized += (_, _) =>
@@ -124,6 +130,9 @@ public sealed class PauseToast
         };
         _timer.Start();
     }
+
+    /// <summary>The pop-up on screen now, if any (tests).</summary>
+    public Window? Shown => _window;
 
     public void Close()
     {
