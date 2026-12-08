@@ -288,3 +288,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D236 (8.5, 13.x):** Report a problem (tray and report shortcut): paste what it wrote, what you wanted, a screenshot or a description. "Teach it" adds rules on this PC only (Dictionary page lists them); "Report a bug" shows everything, sends on Send to a Cloudflare relay (`relay/`, set by the brain's `reportUrl`) that files a private issue. 17 tests plus relay tests.
 - **D237 (4.6.b):** Typing stalls since D218: `ActiveTypingMs` back to 1.5 s through the Brain gate.
 - **D238 (10.2):** Typing lag: the Enter check at each key weighed the paragraph's language with both dictionaries every key (about 190 KB of garbage a key; collections hold the keyboard hook). Now once per word. 1 test.
+- **D239 (8.2):** The pause pop-up shows however correction is paused or resumed (tray, Home page, shortcut), not only by the shortcut.

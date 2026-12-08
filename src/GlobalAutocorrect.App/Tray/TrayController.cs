@@ -61,11 +61,11 @@ public sealed class TrayController : IDisposable
 
         _host.StateChanged += OnStateChanged;
         _host.Notice += OnNotice;
-        _host.PausedByShortcut += OnPausedByShortcut;
+        _host.PauseChanged += OnPauseChanged;
     }
 
-    /// <summary>D227: the pop-up for the pause shortcut (a switch and its time in the brain).</summary>
-    private void OnPausedByShortcut(bool paused) => _dispatcher.BeginInvoke(() =>
+    /// <summary>D227, D239: the pop-up when correction is paused or resumed, by any means (a switch and its time in the brain).</summary>
+    private void OnPauseChanged(bool paused) => _dispatcher.BeginInvoke(() =>
     {
         if (_disposed || !Core.Learning.Tunables.PauseToast.On) return;
         try { _toast.Show(paused, _host.Settings.PauseShortcut, Core.Learning.Tunables.PauseToastMs.Int); }
@@ -171,7 +171,7 @@ public sealed class TrayController : IDisposable
         _disposed = true;
         _host.StateChanged -= OnStateChanged;
         _host.Notice -= OnNotice;
-        _host.PausedByShortcut -= OnPausedByShortcut;
+        _host.PauseChanged -= OnPauseChanged;
         _toast.Close();
         if (_menu is not null) _menu.IsOpen = false;
         _icon.Dispose();

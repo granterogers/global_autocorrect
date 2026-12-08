@@ -277,8 +277,8 @@ public sealed class AppHost : IAsyncDisposable
     public event Action? StateChanged;
     /// <summary>A shortcut was pressed but couldn't act (e.g. undo in another field, D9). Plain-language message.</summary>
     public event Action<string>? Notice;
-    /// <summary>D227: the pause shortcut was pressed; true when correction is now paused. Raised on the UI thread.</summary>
-    public event Action<bool>? PausedByShortcut;
+    /// <summary>D227, D239: correction was paused or resumed, by any means; true when it is now paused. Any thread.</summary>
+    public event Action<bool>? PauseChanged;
 
     /// <summary>Shows a tray notification (D58: an update is available).</summary>
     public void ShowNotice(string message) => Notice?.Invoke(message);
@@ -569,6 +569,9 @@ public sealed class AppHost : IAsyncDisposable
         {
             Say("Your settings couldn't be saved, so they'll only last until Global Autocorrect closes.");
         }
+        // D239 (user: "there is still no pop up window when i pause the program"): the pop-up shows however correction is
+        // paused or resumed (the tray menu, the Home page switch, the shortcut), not only by the shortcut (D227).
+        if (old.Paused != s.Paused) PauseChanged?.Invoke(s.Paused);
         Dictionary.AutoLearnEnabled = s.AutoLearnWords;
         if (Predictor is not null) { Predictor.Enabled = s.PredictionEnabled; Predictor.MinNextShare = s.NextWordShare; }   // 7.7, D80
         Phrases.Enabled = s.LearnPhrases;   // D142
@@ -627,7 +630,7 @@ public sealed class AppHost : IAsyncDisposable
         // hotkey thread would wait on itself (found by the audit).
         if (name == "pause")
         {
-            void Toggle() { SetPaused(!Settings.Paused); PausedByShortcut?.Invoke(Settings.Paused); }   // D227: the pop-up
+            void Toggle() => SetPaused(!Settings.Paused);   // D227, D239: UpdateSettings shows the pop-up
             if (_ui is not null) _ui.Post(_ => Toggle(), null);   // 8.2
             else Toggle();
         }
