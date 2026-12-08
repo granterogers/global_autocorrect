@@ -1,0 +1,60 @@
+# D232 (user, 2026-12-08: "Do it for me", choosing "Add a tagging workflow"): cloud sessions can't push a tag, so a version
+# is tagged here instead, on GitHub, then published by release.yml. Run by hand (or by a session that may start
+# workflows): the tag must be a new version above the last one, on a commit that is on main (by default main's head).
+# A tag pushed with the workflow's own token starts no other workflow, so release.yml is started from here.
+name: Tag release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'New version tag, such as v2.11.0 (above the last one)'
+        required: true
+        type: string
+      sha:
+        description: 'Commit to tag (default: the head of main); must be on main'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: tag-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Create and push the tag
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[1-9][0-9]*\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not a version tag (vMAJOR.MINOR.PATCH)"; exit 1; }
+          git fetch --tags --force
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then echo "::error::$TAG already exists"; exit 1; fi
+          last=$(git tag -l 'v[1-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ -n "$last" ] && [ "$(printf '%s\n%s\n' "$last" "$TAG" | sort -V | tail -1)" != "$TAG" ]; then echo "::error::$TAG is not above $last"; exit 1; fi
+          sha=$(git rev-parse "${SHA:-origin/main}^{commit}")
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main"; exit 1; }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$TAG" -m "$TAG" "$sha"
+          git push origin "refs/tags/$TAG"
+          echo "Tagged $sha as $TAG (last: ${last:-none})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
