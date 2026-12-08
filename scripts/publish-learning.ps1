@@ -12,6 +12,8 @@
   test pass with it.
 
   D102: the brain is data, so no build, tests or release follow: every running copy downloads it within 15 minutes.
+  D241: also publishes the app's last day of performance and lag lines (numbers and program names only) as
+  data/learning/perf/<id>.txt, and always runs GitHub main's version of this script and of DataGen.
 
   -Register adds a daily Windows scheduled task that runs this script (default 18:00) with no window at all (conhost
   --headless: Windows Terminal ignores -WindowStyle Hidden and opened a window); -Unregister removes it.
@@ -23,7 +25,28 @@ param(
     [switch]$NoPush
 )
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path $PSScriptRoot -Parent
+$repo = if ($env:GA_PUBLISH_REPO) { $env:GA_PUBLISH_REPO } else { Split-Path $PSScriptRoot -Parent }
+
+# D241: the daily task runs this file from the user's checkout, which may be old. Run GitHub main's version of this
+# script instead, once, so a change here needs no `git pull` on the PC.
+if (-not $Register -and -not $Unregister -and -not $env:GA_PUBLISH_LATEST) {
+    $latest = $null
+    Push-Location $repo
+    try {
+        git fetch -q origin main 2>$null
+        if ($LASTEXITCODE -eq 0) { $latest = git show origin/main:scripts/publish-learning.ps1 2>$null; if ($LASTEXITCODE -ne 0) { $latest = $null } }
+    }
+    finally { Pop-Location }
+    if ($latest) {
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) "ga-publish-learning-$PID.ps1"
+        ($latest -join "`n") | Set-Content $tmp -Encoding utf8
+        $env:GA_PUBLISH_LATEST = '1'
+        $env:GA_PUBLISH_REPO = $repo
+        try { & $tmp @PSBoundParameters; $code = $LASTEXITCODE }
+        finally { Remove-Item $tmp -ErrorAction SilentlyContinue; Remove-Item Env:GA_PUBLISH_LATEST, Env:GA_PUBLISH_REPO -ErrorAction SilentlyContinue }
+        exit $code
+    }
+}
 $task = 'Global Autocorrect - publish learning'
 
 if ($Unregister) {
@@ -64,9 +87,31 @@ try {
     git fetch -q origin main 2>$null
     if ($LASTEXITCODE -ne 0) { Log "learning: couldn't reach GitHub: nothing published"; exit 1 }
     git checkout -q origin/main -- $paths    # every PC's latest counts, then this PC's on top
-    $out = dotnet run --project tools/GlobalAutocorrect.DataGen -c Release -- learning --local $local --pc $pc --dir data/learning --out brain/brain.json 2>&1
-    if ($LASTEXITCODE -ne 0) { git checkout -q HEAD -- $paths; Log "learning: DataGen failed: nothing published"; exit 1 }
+    # D241: DataGen as GitHub main has it (this checkout may be old), built in a worktree of its own.
+    $wt = Join-Path ([IO.Path]::GetTempPath()) "ga-datagen-$PID"
+    git worktree add -q --detach $wt origin/main 2>$null
+    $project = if ($LASTEXITCODE -eq 0) { Join-Path $wt 'tools/GlobalAutocorrect.DataGen' } else { 'tools/GlobalAutocorrect.DataGen' }
+    try { $out = dotnet run --project $project -c Release -- learning --local $local --pc $pc --dir data/learning --out brain/brain.json 2>&1; $built = $LASTEXITCODE }
+    finally { if (Test-Path $wt) { git worktree remove --force $wt 2>$null } }
+    if ($built -ne 0) { git checkout -q HEAD -- $paths; Log "learning: DataGen failed: nothing published"; exit 1 }
     Log ($out | Select-Object -Last 1)
+
+    # D241 (user: "include cpu, memory usage etc to track the program and see why there is lag"): the app's own
+    # performance and lag lines from the last day (numbers and program names only: D94's "perf:" and D225's "lag:"
+    # lines, nothing else from the log), so a slow day can be read without asking the user for anything.
+    $diag = Join-Path $data 'diagnostics.log'
+    if (Test-Path $diag) {
+        $since = (Get-Date).AddDays(-1)
+        $lines = Get-Content $diag | Where-Object {
+            $_ -match '^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (perf|lag): [A-Za-z0-9_.=%, ()\-]*$' -and
+            [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm:ss', $null) -ge $since
+        } | Select-Object -Last 1500
+        if ($lines) {
+            New-Item -ItemType Directory -Force -Path 'data/learning/perf' | Out-Null
+            $lines | Set-Content "data/learning/perf/$pc.txt" -Encoding utf8
+            Log "learning: $(@($lines).Count) performance lines (D241)"
+        }
+    }
 
     $index = Join-Path ([IO.Path]::GetTempPath()) "ga-brain-index-$PID"
     $env:GIT_INDEX_FILE = $index

@@ -290,3 +290,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D238 (10.2):** Typing lag: the Enter check at each key weighed the paragraph's language with both dictionaries every key (about 190 KB of garbage a key; collections hold the keyboard hook). Now once per word. 1 test.
 - **D239 (8.2):** The pause pop-up shows however correction is paused or resumed (tray, Home page, shortcut), not only by the shortcut.
 - **D240 (8.2):** The pause pop-up is the size of its content (it was a large mostly empty card).
+- **D241 (8.6):** Lag tracking on the user's PC: a "perf:" line every minute while typing with app, model and whole-PC CPU, memory, collections, key delay and hold times; the daily learning publish uploads the last day's perf/lag lines (numbers only) to data/learning/perf/<pc>.txt. 1 test.

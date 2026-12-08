@@ -51,4 +51,20 @@ public sealed class PerfTests
         Assert.Equal(Timings.Keep + 5, t.Total("read"));
         Assert.Equal(Timings.Keep, t.Snapshot()["read"].Count);
     }
+
+    [Fact]
+    public void R8_6_D241_ThePerformanceLineSaysWhoseCpuItWas()
+    {
+        var t = new Timings();
+        for (int i = 0; i < 20; i++) { t.Record("key.hookDelay", i == 19 ? 240 : 3); t.Record("keys.heldMs", 100); }
+        var s = t.Snapshot();
+        // A minute: the model used 4 cores' worth for a quarter of it on an 8-core PC; the PC was 60 % busy.
+        var a = new PerfSample(0, 200, 300, 0, 0, 0, 4500, 6000, 0, 0, ModelCpuMs: 0, SystemBusyMs: 0, SystemTotalMs: 0);
+        var b = new PerfSample(60_000, 200, 300, 0, 0, 0, 4500, 6000, 0, 20,
+            ModelCpuMs: 60_000.0 * Environment.ProcessorCount / 10, SystemBusyMs: 600, SystemTotalMs: 1000);
+        string line = PerfReport.Line(a, b, null, s["key.hookDelay"], s["keys.heldMs"]);
+        Assert.Contains("modelCpuPct=10.0 systemCpuPct=60.0", line);
+        Assert.Contains("keyDelayMax=240 heldP95=100 heldMax=100", line);
+        Assert.DoesNotMatch("[A-Za-z]{2,}=[^0-9.-]", line.Replace("perf:", "").Replace(" ok", "").Replace(" SLOW ", " ").Split(" SLOW")[0]);
+    }
 }
