@@ -1,6 +1,7 @@
 {
   "format": 1,
-  "updated": "2026-12-08T19:13:07Z",
+  "updated": "2026-12-09T16:07:59Z",
+  "reportUrl": "https://global-autocorrect-reports.global-autocorrect-feedback.workers.dev/report",
   "apps": {
     "chatgpt": {
       "writes": 58.8,
