@@ -9,8 +9,8 @@ namespace GlobalAutocorrect.Core.Tests.Telemetry;
 public sealed class PerfTests
 {
     [Theory]
-    [InlineData(5, 5, 90, true)]     // nothing typed since, and long enough
-    [InlineData(5, 5, 40, false)]    // too soon: still in a burst
+    [InlineData(5, 5, 250, true)]    // nothing typed since, and long enough (D242: 250 ms, was 90)
+    [InlineData(5, 5, 120, false)]   // too soon: still typing (D242: a gap between ordinary keys)
     [InlineData(5, 6, 200, false)]   // another key came: that key predicts instead
     public void R7_1_D94_TheSuggestionReadsTheFieldOnlyOnceTypingPauses(long seq, long latest, long sinceMs, bool reads) =>
         Assert.Equal(reads, FieldCatchUp.Paused(seq, latest, sinceMs));

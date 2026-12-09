@@ -94,8 +94,8 @@ public static class Tunables
     // ---- Suggestions and phrases (D59, D94, D97, D142) ----
     public static readonly Tunable PredictReadRetries = Define("Predict.ReadRetries", 6, 0, 30, "D59/D150: re-reads while the field catches up");
     public static readonly Tunable PredictReadRetryMs = Define("Predict.ReadRetryMs", 25, 5, 200, "D59: between them");
-    public static readonly Tunable PredictWaitForPauseMs = Define("Predict.WaitForPauseMs", 90, 20, 1000, "D94: typing pause before a suggestion is looked for");
-    public static readonly Tunable PredictLightWaitForPauseMs = Define("Predict.LightWaitForPauseMs", 300, 50, 2000, "D97: in programs whose reads are slow");
+    public static readonly Tunable PredictWaitForPauseMs = Define("Predict.WaitForPauseMs", 250, 20, 1000, "D94: typing pause before a suggestion is looked for. D242: 250, was 90: ordinary typing leaves 100-250 ms between keys, so the field was read between keys, and a read holds the field's program (60 ms in WPF): the next letter showed late");
+    public static readonly Tunable PredictLightWaitForPauseMs = Define("Predict.LightWaitForPauseMs", 500, 50, 2000, "D97: in programs whose reads are slow. D242: 500, was 300 (the usual pause is 250 now)");
     public static readonly Tunable PredictUseModel = Define("Predict.UseModel", 1, 0, 1, "D159: rank word completions by the AI model's reading of the sentence (0 = the word list only)");
     public static readonly Tunable PredictModelTimeoutMs = Define("Predict.ModelTimeoutMs", 250, 50, 1500, "D159: how long a suggestion waits for the model before using the word list");
     public static readonly Tunable PredictModelContextChars = Define("Predict.ModelContextChars", 300, 50, 1500, "D159: how much text before the caret the model reads");

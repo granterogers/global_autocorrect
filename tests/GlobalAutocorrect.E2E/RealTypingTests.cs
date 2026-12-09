@@ -723,7 +723,7 @@ public sealed class RealTypingTests
         bool begunRight = typed >= 2 && typed < n[wi].Length && c[wi].Length > typed && string.CompareOrdinal(n[wi], 0, c[wi], 0, typed) == 0;
         if (!(begunRight || typed == 0) || habits.Next(3) != 0) return next;
         eyes.Looked++;
-        if (!Desk.WaitUntil(() => Screen.Overlays(eyes.AppPid).Count > 0, 350)) return next;
+        if (!Desk.WaitUntil(() => Screen.Overlays(eyes.AppPid).Count > 0, 800)) return next;   // D242: a suggestion comes at a pause of 250 ms, then the read
         // A person needs a moment to see it and decide (about 0.2 s): one gone by then was never there for them.
         Thread.Sleep(rnd.Next(150, 260));
         var saw = Screen.Overlays(eyes.AppPid);

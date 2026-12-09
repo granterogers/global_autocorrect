@@ -73,8 +73,8 @@ Switches are 1 (on) or 0 (off).
 |---|---|---|---|
 | `Predict.ReadRetries` | 6 | 0–30 | D59/D150: re-reads while the field catches up |
 | `Predict.ReadRetryMs` | 25 | 5–200 | D59: between them |
-| `Predict.WaitForPauseMs` | 90 | 20–1000 | D94: typing pause before a suggestion is looked for |
-| `Predict.LightWaitForPauseMs` | 300 | 50–2000 | D97: in programs whose reads are slow |
+| `Predict.WaitForPauseMs` | 250 | 20–1000 | D94: typing pause before a suggestion is looked for. D242: 250, was 90: ordinary typing leaves 100-250 ms between keys, so the field was read between keys, and a read holds the field's program (60 ms in WPF): the next letter showed late |
+| `Predict.LightWaitForPauseMs` | 500 | 50–2000 | D97: in programs whose reads are slow. D242: 500, was 300 (the usual pause is 250 now) |
 | `Predict.UseModel` | 1 | 0–1 | D159: rank word completions by the AI model's reading of the sentence (0 = the word list only) |
 | `Predict.ModelTimeoutMs` | 250 | 50–1500 | D159: how long a suggestion waits for the model before using the word list |
 | `Predict.ModelContextChars` | 300 | 50–1500 | D159: how much text before the caret the model reads |

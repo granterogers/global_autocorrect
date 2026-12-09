@@ -38,9 +38,9 @@ public sealed class ReadCostTests
     }
 
     [Theory]
-    [InlineData(false, 90, true)]
-    [InlineData(true, 90, false)]    // light: waits for a longer pause
-    [InlineData(true, 300, true)]
+    [InlineData(false, 250, true)]   // D242: 250 ms (was 90)
+    [InlineData(true, 250, false)]    // light: waits for a longer pause
+    [InlineData(true, 500, true)]
     public void R7_1_D97_InALightProgramTheSuggestionWaitsForALongerPause(bool light, long sinceMs, bool reads) =>
         Assert.Equal(reads, FieldCatchUp.Paused(1, 1, sinceMs, light));
 }
