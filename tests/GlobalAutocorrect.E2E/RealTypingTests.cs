@@ -740,8 +740,12 @@ public sealed class RealTypingTests
         eyes.Tabbed++;
         var sw = Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < 1500 && Seen(read) == before) Thread.Sleep(20);
-        string? got = Inserted(before, Steady(read));
-        if (got is null) { eyes.Unclear++; return next; }   // something else changed as well: go on as typed
+        string after = Steady(read);
+        // D243: a fix landing elsewhere at the same moment changed the field too; the completion is still found where Tab
+        // put it, at the caret. Left in and typed on (it was before), it read as the app's own damage: "Cinema on Saturday
+        // film starts at 7.45pm tickets turday: film starts ...", in every stress run since 7 Dec.
+        string? got = Inserted(before, after) ?? InsertedAtCaret(before, after, noisy.Substring(start, typed));
+        if (got is null) { eyes.Unclear++; return next; }   // can't tell what Tab typed: go on as typed
         if (got.Length == 0)                                 // Tab took nothing (the suggestion went as it was pressed)
         {
             var seen = Screen.Overlays(eyes.AppPid);
@@ -955,6 +959,40 @@ public sealed class RealTypingTests
         int s = 0;
         while (s < before.Length - p && s < after.Length - p && before[before.Length - 1 - s] == after[after.Length - 1 - s]) s++;
         return p + s == before.Length ? after.Substring(p, after.Length - p - s) : null;
+    }
+
+    /// <summary>
+    /// D243: what Tab typed when the field also changed elsewhere (a fix landed before the caret at the same moment), so
+    /// <see cref="Inserted"/> can't tell. The text after the caret (a signature, or nothing) is the same in both; on the
+    /// caret's line, the words before the one begun (<paramref name="begun"/>, typed so far) are counted in the text before
+    /// Tab, and the completion is what follows that word's begun letters in the text after. Null where the line itself
+    /// changed shape (a fix that split or joined words on it), or the result isn't one line.
+    /// </summary>
+    internal static string? InsertedAtCaret(string before, string after, string begun)
+    {
+        int s = 0;
+        while (s < before.Length && s < after.Length && before[before.Length - 1 - s] == after[after.Length - 1 - s]) s++;
+        // The caret: where the word begun ends, after a space or a line's start (the shared tail can't reach into it).
+        bool CaretAt(int end) => before.AsSpan(0, end).EndsWith(begun, StringComparison.Ordinal)
+            && (end - begun.Length == 0 || before[end - begun.Length - 1] is ' ' or '\n');
+        while (s > 0 && !CaretAt(before.Length - s)) s--;
+        if (!CaretAt(before.Length - s)) return null;
+        string b = before[..^s], a = after[..^s];
+        string bLine = b[(b.LastIndexOf('\n') + 1)..], aLine = a[(a.LastIndexOf('\n') + 1)..];
+        string lead = bLine[..^begun.Length];   // the line's text before the word begun: whole words and their spaces
+        if (lead.Length > 0 && lead[^1] != ' ') return null;
+        int words = lead.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        int i = 0;
+        for (int w = 0; w < words; w++)
+        {
+            while (i < aLine.Length && aLine[i] == ' ') i++;
+            if (i == aLine.Length) return null;
+            while (i < aLine.Length && aLine[i] != ' ') i++;
+        }
+        while (i < aLine.Length && aLine[i] == ' ' && words > 0) i++;
+        if (!aLine.AsSpan(i).StartsWith(begun, StringComparison.Ordinal)) return null;
+        string got = aLine[(i + begun.Length)..];
+        return got.Length is > 0 and <= 120 ? got : null;
     }
 
     /// <summary>

@@ -20,6 +20,19 @@ public sealed class HumanTypistTests
     public void R7_4_D219_AnotherChangeMakesItUnclear() =>
         Assert.Null(RealTypingTests.Inserted("I dont kn", "I don't know "));
 
+    /// <summary>D243: a fix landed earlier on the line as Tab went in: the completion is still found at the caret.</summary>
+    [Fact]
+    public void R7_4_D243_TabTextIsFoundAtTheCaretWhenAFixLandedToo() =>
+        Assert.Equal("turday film starts ", RealTypingTests.InsertedAtCaret("Morning,\nCinema oj Sa", "Morning,\nCinema on Saturday film starts ", "Sa"));
+
+    [Fact]
+    public void R7_4_D243_TabTextAtTheCaretAboveTheSignature() =>
+        Assert.Equal("attached report ", RealTypingTests.InsertedAtCaret("Hi Zoe, would yuo mind checking the \n\nBest, Sam", "Hi Zoe, would you mind checking the attached report \n\nBest, Sam", ""));
+
+    [Fact]
+    public void R7_4_D243_ALineThatChangedShapeIsStillUnclear() =>
+        Assert.Null(RealTypingTests.InsertedAtCaret("let me knowif yo", "let me know if your ", "yo"));
+
     [Fact]
     public void R7_4_D219_AWholePhraseIsKeptAndTypingGoesOnAfterIt()
     {
