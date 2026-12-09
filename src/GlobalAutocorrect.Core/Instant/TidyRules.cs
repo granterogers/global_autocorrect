@@ -92,6 +92,23 @@ public sealed class TidyRules(ISpellChecker speller)
         return new TidyFix(start - 1, start + chunk.Length, " " + chunk, chunk, "space-before-punctuation");
     }
 
+    /// <summary>
+    /// D245 (stress runs: "later .", "viernes .", "for hours ." after a Tab completion, then Enter or a space at once): the
+    /// space-before-mark rule for the chunk ending at <paramref name="end"/>, on its own. Used where D55's tidy is not: at a
+    /// sentence end (the AI's turn) and in another language, and when Enter is held. In another language only "." and ","
+    /// (no language the app reads puts a space before either; French does before "?", "!", ";" and ":").
+    /// </summary>
+    public static TidyFix? SpaceBeforeMark(string typed, int end, bool otherLanguage)
+    {
+        if (end < 3 || end > typed.Length) return null;
+        int start = end;
+        while (start > 0 && !char.IsWhiteSpace(typed[start - 1])) start--;
+        if (start == end) return null;
+        string chunk = typed[start..end];
+        if (otherLanguage && chunk is not ("." or ",")) return null;
+        return SpaceBeforePunctuation(typed, start, chunk);
+    }
+
     // "end.Next" → "end. Next", "apples,pears" → "apples, pears": both sides real words.
     private TidyFix? MissingSpaceAfter(int start, string chunk)
     {

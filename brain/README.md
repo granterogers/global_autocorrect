@@ -147,6 +147,7 @@ Switches are 1 (on) or 0 (off).
 | `Instant.HeldShift` | 1 | 0–1 | D96: Shift held into the second letter is fixed ("THe" → "The") |
 | `Instant.Names` | 1 | 0–1 | D92: a slip of a name shown near the field becomes that name |
 | `Tidy.SpaceBeforePunctuation` | 1 | 0–1 | D55: "steps ." → "steps." |
+| `Tidy.MarkSpaceAlways` | 1 | 0–1 | D245: "steps ." → "steps." at a sentence end and in another language too ("." and "," only there), and before a held Enter |
 | `Tidy.MissingSpaceAfter` | 1 | 0–1 | D55: "end.Next" → "end. Next" |
 | `Tidy.GluedNumber` | 1 | 0–1 | D82: a word and a number typed together are spaced |
 | `Tidy.DoubleSpace` | 1 | 0–1 | D55: two spaces between words become one |

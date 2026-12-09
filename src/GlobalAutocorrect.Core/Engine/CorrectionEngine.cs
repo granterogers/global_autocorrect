@@ -282,6 +282,15 @@ public sealed class CorrectionEngine
             _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, t.Start, t.End, t.Original, t.Replacement, _d.Clock.NowMs, k.Seq));
             _gate.TryWrite(Target);
         }
+        // D245: "later ." at a sentence end, or in Spanish, was left to the AI or left as typed, and stayed. Queued before
+        // the AI starts: the AI's fixes are all to its left, so their places don't move when it lands.
+        // At a space only: at Enter the line break is in the record already, and the held Enter has had its turn.
+        else if (fix is null && (aiStartsNow || foreign) && k.Kind == KeyKind.Char && k.Char is ' ' or '\t'
+                 && MarkSpaceFix(Session.Length - 1, foreign) is { } m)
+        {
+            _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, m.Start, m.End, m.Original, m.Replacement, _d.Clock.NowMs, k.Seq));
+            _gate.TryWrite(Target);
+        }
         if (effect.Word is { } learnt) Learn(learnt.Word, corrected: fix is not null, learnt.Start, fix, foreign);
         if (effect.Word is { } finished) NoteLanguage(finished);   // D220
         // D142: a phrase stops at a sentence end, a line break, and anything that isn't typing on (a click, a paste, a
@@ -294,6 +303,26 @@ public sealed class CorrectionEngine
 
     private int _ownSpaceAt = -1;
     private long _ownSpaceGeneration;
+
+    /// <summary>D245: a space before the mark that ends the chunk at <paramref name="end"/>, not already being fixed.</summary>
+    private TidyFix? MarkSpaceFix(int end, bool otherLanguage)
+    {
+        if (!_o.InstantEnabled || !_o.TidySpacing || !Learning.Tunables.TidySpaceBeforePunctuation.On || !Learning.Tunables.TidyMarkSpaceAlways.On) return null;
+        return TidyRules.SpaceBeforeMark(Session.Typed, end, otherLanguage) is { } m && !_gate.HasFrom(Layer.Instant, m.Start) ? m : null;
+    }
+
+    /// <summary>
+    /// D245: Enter straight after "word ." (or straight after a completion's own space, before the mark is even read) is
+    /// held, so the space goes before the line break does. Cheap: it runs on every tick.
+    /// </summary>
+    private bool MarkSpaceMayNeedFixing()
+    {
+        if (!_o.InstantEnabled || Session.Length < 2) return false;
+        if (_ownSpaceAt >= 0 && _ownSpaceAt == Session.Length - 1 && _ownSpaceGeneration == Session.Generation && Learning.Tunables.SuggestMarkTakesSpace.On) return true;
+        if (!_o.TidySpacing || !Learning.Tunables.TidySpaceBeforePunctuation.On || !Learning.Tunables.TidyMarkSpaceAlways.On) return false;
+        string t = Session.Typed;
+        return t[^1] is '.' or ',' or ';' or ':' or '!' or '?' && TidyRules.SpaceBeforeMark(t, t.Length, otherLanguage: false) is not null;
+    }
 
     /// <summary>
     /// D216 (user report, Intercom: "I click on tab to autocomplete... then I put a period, and there's a space before the
@@ -623,6 +652,7 @@ public sealed class CorrectionEngine
     public bool WordAtEndWouldBeFixed()
     {
         if (Paused || Target is null || !_o.InstantEnabled) return false;
+        if (MarkSpaceMayNeedFixing()) return true;   // D245
         if (_aheadSeq == Session.LastKeySeq && _aheadGeneration == Session.Generation) return _aheadFix;
         _aheadSeq = Session.LastKeySeq; _aheadGeneration = Session.Generation;
         if (Session.WordAtEnd() is not { } fw) return _aheadFix = false;
@@ -657,7 +687,16 @@ public sealed class CorrectionEngine
     /// </summary>
     public bool FinishWordForEnter()
     {
-        if (Paused || Target is null || !_o.InstantEnabled || Session.WordAtEnd() is not { } fw) return false;
+        if (Paused || Target is null || !_o.InstantEnabled) return false;
+        // D245: "for hours ." Enter: the space goes first. A mark typed straight after a completion already has its write.
+        if (Session.Length > 0 && Session.Typed[^1] is '.' or ',' or ';' or ':' or '!' or '?'
+            && MarkSpaceFix(Session.Length, LanguageAt(null) is not null) is { } m)
+        {
+            _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, m.Start, m.End, m.Original, m.Replacement, _d.Clock.NowMs, _d.Keys.LatestKeySeq));
+            _gate.TryWrite(Target);
+            return true;
+        }
+        if (Session.WordAtEnd() is not { } fw) return false;
         if (WordFixFor(fw, LanguageAt(fw)) is not { } fix) return false;   // D220
         _gate.Enqueue(new PendingWrite(Layer.Instant, Session.Generation, fw.Start, fw.End, fw.Word, fix, _d.Clock.NowMs, _d.Keys.LatestKeySeq) { WholeWord = true });
         _gate.TryWrite(Target);

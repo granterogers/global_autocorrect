@@ -162,6 +162,7 @@ public static class Tunables
     public static readonly Tunable InstantHeldShift = Define("Instant.HeldShift", 1, 0, 1, "D96: Shift held into the second letter is fixed (\"THe\" → \"The\")");
     public static readonly Tunable InstantNames = Define("Instant.Names", 1, 0, 1, "D92: a slip of a name shown near the field becomes that name");
     public static readonly Tunable TidySpaceBeforePunctuation = Define("Tidy.SpaceBeforePunctuation", 1, 0, 1, "D55: \"steps .\" → \"steps.\"");
+    public static readonly Tunable TidyMarkSpaceAlways = Define("Tidy.MarkSpaceAlways", 1, 0, 1, "D245: \"steps .\" → \"steps.\" at a sentence end and in another language too (\".\" and \",\" only there), and before a held Enter");
     public static readonly Tunable TidyMissingSpaceAfter = Define("Tidy.MissingSpaceAfter", 1, 0, 1, "D55: \"end.Next\" → \"end. Next\"");
     public static readonly Tunable TidyGluedNumber = Define("Tidy.GluedNumber", 1, 0, 1, "D82: a word and a number typed together are spaced");
     public static readonly Tunable TidyDoubleSpace = Define("Tidy.DoubleSpace", 1, 0, 1, "D55: two spaces between words become one");
