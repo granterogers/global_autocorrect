@@ -109,6 +109,8 @@ public static class Tunables
 
     // ---- Correction judgements (D140, D145) ----
     public static readonly Tunable InstantShortPickMaxLength = Define("Instant.ShortPickMaxLength", 2, 0, 5, "D140: an instant fix that shortens a word to this many letters or fewer is left to the AI");
+    public static readonly Tunable LoadQuietMs = Define("Load.QuietMs", 2000, 0, 30000, "D244: a heavy load (a language's suggester) waits until no key has come for this long: building it causes collections that hold the user's keys (0 = load at once)");
+    public static readonly Tunable LoadWarmLanguages = Define("Load.WarmLanguages", 1, 0, 1, "D244: the suggesters of languages the user added load at the first quiet moment after start, not at the first word typed in them (0 = at first use)");
     public static readonly Tunable LangSpanishOnDemand = Define("Lang.SpanishOnDemand", 1, 0, 1, "D231: the Spanish suggester (about 150 MB of the process) loads when Spanish is first corrected, not at start: most users never type Spanish (0 = at start)");
     public static readonly Tunable LangShortLineWords = Define("Lang.ShortLineWords", 5, 0, 20, "D145: a line this short with one foreign word and no English one reads as foreign");
     public static readonly Tunable LangForeignRatio = Define("Lang.ForeignRatio", 1.5, 1, 5, "D116: foreign words needed per English word");

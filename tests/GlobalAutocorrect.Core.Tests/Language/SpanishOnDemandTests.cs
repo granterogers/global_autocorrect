@@ -49,4 +49,24 @@ public sealed class SpanishOnDemandTests
         Assert.True(lazy.WaitLoaded(30_000));
         Assert.NotEmpty(lazy.Lookup("tambien"));
     }
+
+    /// <summary>
+    /// D244 (GitHub's lag test: a 243 ms collection pause as the suggester loaded, a key 110 ms late): the load waits for
+    /// a pause in the typing, whether a word asked for it or the app warmed it ahead of use; asks meanwhile get nothing.
+    /// </summary>
+    [Fact]
+    public void R10_2_D244_ALoadWaitsUntilTheUserStopsTyping()
+    {
+        bool typing = true;
+        int loads = 0;
+        var lazy = new LazySuggester(() => { Interlocked.Increment(ref loads); return SpanishAssets.Suggester; }) { QuietHere = () => !Volatile.Read(ref typing) };
+        lazy.Warm();
+        Assert.Empty(lazy.Lookup("tambien"));
+        Thread.Sleep(400);
+        Assert.Equal(0, Volatile.Read(ref loads));   // still typing: not built yet
+        Volatile.Write(ref typing, false);
+        Assert.True(lazy.WaitLoaded(30_000));
+        Assert.Equal(1, loads);
+        Assert.NotEmpty(lazy.Lookup("tambien"));
+    }
 }

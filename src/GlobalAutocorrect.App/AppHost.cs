@@ -148,6 +148,18 @@ public sealed class AppHost : IAsyncDisposable
         finally { Volatile.Write(ref _sendingReports, 0); }
     }
 
+    /// <summary>
+    /// D244: the suggesters of the languages the user added, loaded at the first quiet moment (not at their first word,
+    /// which is always mid-typing). A language not added keeps loading only if it is ever corrected (D231).
+    /// </summary>
+    private void WarmAddedLanguages()
+    {
+        if (!Core.Learning.Tunables.LoadWarmLanguages.On) return;
+        if (Settings.Corrects("es") && _suggesterEs is LazySuggester es) es.Warm();
+        foreach (var p in _packs)
+            if (p.Suggester is LazySuggester lazy) lazy.Warm();
+    }
+
     private int _mismatchLines;
     private int _dropLines;   // D91
     private int _writeLines;   // D151
@@ -367,6 +379,10 @@ public sealed class AppHost : IAsyncDisposable
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
         _hook = new KeyboardHook(untaggedInjectedIsPhysical: Environment.GetEnvironmentVariable("GA_E2E") == "1");
         _hook.Start();
+        // D244: a language's suggester is built only while the user isn't typing (its collections would hold their keys).
+        LazySuggester.Quiet = () => Core.Learning.Tunables.LoadQuietMs.Int <= 0 || _hook is not { } h
+            || SystemClock.Instance.NowMs - h.LastKeyAtMs >= Core.Learning.Tunables.LoadQuietMs.Int;
+        WarmAddedLanguages();
 
         _loop = new EngineLoop(BuildEngine(), _hook) { Timings = _counters.Timings, Lagged = NoteLag };   // D94, D225
         _loop.SuggestionAccepted += () => SuggestionAcceptedByTab?.Invoke();
@@ -607,6 +623,7 @@ public sealed class AppHost : IAsyncDisposable
             if (packs.Select(p => p.Code).SequenceEqual(_packs.Select(p => p.Code))) return;
             _packs = packs;
             _loop?.Replace(BuildEngine());
+            WarmAddedLanguages();   // D244
             Diagnose($"language: {packs.Count} packs in use (D235)");
             StateChanged?.Invoke();
         }

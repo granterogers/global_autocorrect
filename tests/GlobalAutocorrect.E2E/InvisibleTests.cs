@@ -261,8 +261,23 @@ public sealed class InvisibleTests
     {
         var llm = new MockLlm(s => s);   // the text needs no fixes: the model gives it back as it is
         var app = new AppUnderTest(llm, prediction: true, label: $"invisible-{editor}");
-        Thread.Sleep(3000);   // settled: the dictionaries loaded, the first collections done
+        // Settled, as the app is long before the user types (it starts with Windows): the dictionaries loaded, and the
+        // Spanish suggester this user added built at the first quiet moment (D244), the first collections done.
+        string log = Path.Combine(app.DataDir, "diagnostics.log");
+        Desk.WaitUntil(() => Shared(log).Contains("suggester: loaded", StringComparison.Ordinal), 30_000);
+        Thread.Sleep(3000);
         return (llm, app);
+    }
+
+    private static string Shared(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var r = new StreamReader(fs);
+            return r.ReadToEnd();
+        }
+        catch (IOException) { return ""; }
     }
 
     private static void Stop(ref AppUnderTest? app, ref MockLlm? llm)
