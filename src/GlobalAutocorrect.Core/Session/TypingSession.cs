@@ -22,7 +22,12 @@ public sealed class TypingSession
     public const int ReadLimit = 390;
     private readonly StringBuilder _typed = new();
 
-    public string Typed => _typed.ToString();
+    /// <summary>
+    /// D242: the text typed. Read many times at each key (the Enter check, the language, tidy, the write gate); built once
+    /// after each change instead of each read, since the copies were garbage the collections then held keys for.
+    /// </summary>
+    public string Typed => _typedText ??= _typed.ToString();
+    private string? _typedText;   // every change to _typed must set this to null
     public int Length => _typed.Length;
     public long Generation { get; private set; }
     public long LastKeySeq { get; private set; }
@@ -73,6 +78,7 @@ public sealed class TypingSession
         if (_typed.Length > 0) Breaking?.Invoke(_typed.ToString(), Generation, reason);
         LastCharBeforeRestart = _typed.Length > 0 ? _typed[^1] : null;
         _typed.Clear();
+        _typedText = null;
         Generation++;
         LastBreak = reason;
         Unprotect();
@@ -84,6 +90,7 @@ public sealed class TypingSession
     public void ApplyOwnEdit(int start, int end, string replacement)
     {
         _typed.Remove(start, end - start).Insert(start, replacement);
+        _typedText = null;
     }
 
     /// <summary>
@@ -123,6 +130,7 @@ public sealed class TypingSession
             if (t.Length > 0 && f.EndsWith(t, StringComparison.Ordinal))
             {
                 _typed.Length -= k;
+                _typedText = null;
                 if (ProtectedEnd > _typed.Length) ProtectedEnd = _typed.Length;
                 return k;
             }
@@ -153,6 +161,7 @@ public sealed class TypingSession
         if (f.Length >= t.Length && f.EndsWith(t, StringComparison.OrdinalIgnoreCase))
         {
             _typed.Clear().Append(f, f.Length - t.Length, t.Length);
+            _typedText = null;
             return true;
         }
         return false;
@@ -169,6 +178,7 @@ public sealed class TypingSession
         if (from < 0 || from > f.Length || f.Length - from > MaxLength) return false;
         LastCharBeforeRestart = _typed.Length > 0 ? _typed[^1] : null;
         _typed.Clear().Append(f, from, f.Length - from);
+        _typedText = null;
         Unprotect();
         Generation++;
         LastBreak = SessionBreakReason.Resync;
@@ -200,6 +210,7 @@ public sealed class TypingSession
         string old = _typed.ToString();
         long oldGeneration = Generation;
         _typed.Clear().Append(para);
+        _typedText = null;
         // D107: the pasted part stays protected while it is still in the paragraph read; right after a paste, everything
         // before what was typed since is the paste's.
         if (_afterPaste && para.EndsWith(old, StringComparison.Ordinal) && para.Length > old.Length) Protect(para[..^old.Length], para.Length - old.Length);
@@ -254,6 +265,7 @@ public sealed class TypingSession
         int extra = para.Length - t.Length;
         if (extra <= 0 || !para.EndsWith(t, StringComparison.Ordinal) || para.Length > MaxLength) return 0;
         _typed.Insert(0, para[..extra]);
+        _typedText = null;
         if (_afterPaste) Protect(para[..extra], extra);   // D107
         else if (ProtectedEnd > 0) ProtectedEnd += extra;
         return extra;
@@ -296,6 +308,7 @@ public sealed class TypingSession
     {
         if (_typed.Length >= MaxLength) Break(SessionBreakReason.Overflow);
         _typed.Append(c);
+        _typedText = null;
         if (!IsWordEnd(c)) return default;
 
         FinishedWord? word = WordEndingAt(_typed.Length - 1);   // before the delimiter
@@ -351,5 +364,6 @@ public sealed class TypingSession
         int n = info.LengthInTextElements;
         int keep = n <= 1 ? 0 : info.SubstringByTextElements(0, n - 1).Length;
         _typed.Length = keep;
+        _typedText = null;
     }
 }

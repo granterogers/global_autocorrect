@@ -228,6 +228,7 @@ public sealed class DesktopTests
             var ui = new Thread(() =>
             {
                 box = new System.Windows.Controls.TextBox { FontSize = 16, AcceptsReturn = true };
+                box.TextChanged += (_, _) => { if (Changes is { } c) lock (c) c.Add((System.Diagnostics.Stopwatch.GetTimestamp(), box.Text.Length)); };   // D242
                 window = new System.Windows.Window { Title = "GA E2E WPF", Width = 600, Height = 200, Content = box, Topmost = true };
                 window.Loaded += (_, _) => ready.Set();
                 window.Show();
@@ -250,6 +251,18 @@ public sealed class DesktopTests
         }
 
         public string Text => _box.Dispatcher.Invoke(() => _box.Text);
+
+        /// <summary>D242: when set, each change to the text as the box shows it: when (Stopwatch) and the text's length.</summary>
+        public List<(long At, int Length)>? Changes;
+
+        /// <summary>D242: back to the box, the caret at the end (after the app started, say).</summary>
+        public void Refocus()
+        {
+            nint hwnd = _window.Dispatcher.Invoke(() => new System.Windows.Interop.WindowInteropHelper(_window).Handle);
+            Desk.BringToFront(hwnd);
+            _box.Dispatcher.Invoke(() => { _window.Activate(); _box.Focus(); System.Windows.Input.Keyboard.Focus(_box); _box.CaretIndex = _box.Text.Length; });
+            Assert.True(Desk.WaitUntil(() => _box.Dispatcher.Invoke(() => _box.IsKeyboardFocused), 3000), "the WPF box did not get focus back");
+        }
 
         public void Dispose() => _window.Dispatcher.Invoke(() => { _window.Close(); System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); });
     }

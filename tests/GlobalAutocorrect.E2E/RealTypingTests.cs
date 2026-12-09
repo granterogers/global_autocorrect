@@ -347,6 +347,9 @@ public sealed class RealTypingTests
         // a window that could take the focus; its CPU and memory recorded.
         double startCpu = Support.AppWatch.IdleCpuShare(app.ProcessId, 3000);
         using var watch = new Support.AppWatch(app.ProcessId);
+        // D242 (GA_RT_BUSY=1, one stress slot): every core kept about 90 % busy while typing, as on the user's PC with the
+        // model running: the holds, the hook's delay and the fixes must stay within their budgets there too.
+        using var load = Support.BusyPc.Requested ? new Support.BusyPc() : null;
         TestContext.Current.SendDiagnosticMessage($"{run}: seed {seed}, {script.Lines.Count} messages{(Adversary ? ", misbehaving model" : "")}");
         string text;
         if (editor == "teams")
@@ -412,6 +415,7 @@ public sealed class RealTypingTests
         var score = Score(script, text);
         string verifyFails = VerifyFailures(app);
         double typingCpu = watch.CpuShare();
+        load?.Dispose();   // D242: at rest is measured on a quiet PC
         // At rest, once the typing is done. D213: 2 s after the editor closed first: closing it moves the focus, and the app
         // reading the window that now has it is not rest (GitHub's runners: 5.2% straight after LibreOffice closed).
         Thread.Sleep(2000);

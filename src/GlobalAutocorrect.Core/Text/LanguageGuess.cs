@@ -63,41 +63,117 @@ public static class LanguageGuess
     public static string? Language(string text, IReadOnlyList<LanguagePack> packs, Instant.ISpellChecker? english)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
-        var words = Tokeniser.Tokenise(text).Where(t => t.IsWord).Select(t => t.Text.ToLowerInvariant()).ToArray();
-        int englishCount = words.Count(English.Contains);
+        var tally = new Tally(packs, english);
+        tally.Add(text, 0, text.Length);
+        return tally.Verdict();
+    }
 
-        // D235: another script. English is written in Latin letters (Latin Extended-B and below).
-        int otherScript = words.Count(w => w.Any(c => char.IsLetter(c) && c > '\u024F'));
-        if (otherScript > 0 && otherScript * 2 > words.Length && englishCount <= otherScript / 3)
+    /// <summary>
+    /// D242: what <see cref="Language(string, IReadOnlyList{LanguagePack}, Instant.ISpellChecker?)"/> counts, kept so text
+    /// can be added to it a piece at a time: every count is a sum over words (or letters), so a paragraph's tally is its
+    /// earlier words' plus the new ones'. The engine asked about the whole paragraph at every word, each time weighing
+    /// every word in it with both dictionaries again; the garbage of that grew with the paragraph, and the collections
+    /// it caused held the user's keys (user: "typing is still stuck"). Pieces must be cut just after white space, where no
+    /// token can run across.
+    /// </summary>
+    public sealed class Tally
+    {
+        private readonly IReadOnlyList<LanguagePack> _packs;
+        private readonly Instant.ISpellChecker? _english;
+        private readonly List<Candidate> _candidates;
+        private readonly int[] _common, _dictionary;
+        private readonly List<string> _words = [];
+        private int _englishCount, _otherScript, _marks;
+        private bool _spanishMarks;
+
+        public Tally(IReadOnlyList<LanguagePack> packs, Instant.ISpellChecker? english)
         {
-            var known = packs.Select(p => (p.Code, n: words.Count(w => p.Speller.IsValid(w)))).Where(x => x.n > 0).OrderByDescending(x => x.n).FirstOrDefault();
-            return known.Code ?? Unknown;
+            _packs = packs;
+            _english = english;
+            _candidates = Candidates(packs);
+            _common = new int[_candidates.Count];
+            _dictionary = new int[_candidates.Count];
         }
 
-        var candidates = Candidates(packs);
-        int marks = Math.Min(3, text.Count(ForeignMark));
-        int best = -1, bestCount = 0, common = 0;
-        bool dictionaries = english is not null && Learning.Tunables.LangSpanishDictionary.On;
-        for (int i = 0; i < candidates.Count; i++)
+        private Tally(Tally from)
         {
-            var c = candidates[i];
-            int n = words.Count(w => (c.List is { } list && OtherWord(list, w)) || (c.Pack is { } p && p.Common.Contains(w) && !English.Contains(w) && !Excluded(w)));
-            int all = n + (dictionaries && c.Pack is { } pack
-                ? words.Count(w => w.Length >= 4 && w.All(char.IsLetter) && !(c.List?.Contains(w) ?? false) && !pack.Common.Contains(w) && !English.Contains(w) && pack.Speller.IsValid(w) && !english!.IsValid(w))
-                : 0);
-            // D235: a tie goes to a language the user added ("bedankt, tot morgen" with Dutch added: German's list has
-            // "morgen", and "morgen" is an English word too, so Dutch had only "bedankt").
-            if (all > bestCount || (all > 0 && all == bestCount && c.Pack is not null && candidates[best].Pack is null)) { best = i; bestCount = all; common = n; }
+            _packs = from._packs;
+            _english = from._english;
+            _candidates = from._candidates;
+            _common = (int[])from._common.Clone();
+            _dictionary = (int[])from._dictionary.Clone();
+            _words = [.. from._words];
+            (_englishCount, _otherScript, _marks, _spanishMarks) = (from._englishCount, from._otherScript, from._marks, from._spanishMarks);
         }
-        bool spanishMarks = text.Any(c => c is '¿' or '¡' or 'ñ' or 'Ñ');
-        if (best < 0 && spanishMarks) best = 0;
-        int bonus = bestCount > 0 || spanishMarks ? marks : 0;
-        int foreign = bestCount + bonus;
-        // A short line with no English word in it ("Hola Jose,") needs only one. D145: only a short one: a 14-word English
-        // line with typos and no common word ("…building pas, email account, adn a desk ear he window.") counted as French.
-        bool isForeign = (foreign >= 2 && foreign > englishCount * Learning.Tunables.LangForeignRatio.Value)
-            || (englishCount == 0 && common + bonus >= 1 && words.Length <= Learning.Tunables.LangShortLineWords.Int);   // D155
-        return isForeign && best >= 0 ? candidates[best].Code : null;
+
+        /// <summary>A copy, to add to without changing this one.</summary>
+        public Tally Copy() => new(this);
+
+        /// <summary>The words counted so far.</summary>
+        public int Words => _words.Count;
+
+        /// <summary>Counts <paramref name="text"/>[<paramref name="from"/>..<paramref name="to"/>].</summary>
+        public void Add(string text, int from, int to)
+        {
+            if (to <= from) return;
+            string piece = from == 0 && to == text.Length ? text : text[from..to];
+            for (int i = 0; i < piece.Length; i++)
+            {
+                char c = piece[i];
+                if (ForeignMark(c)) _marks++;
+                if (c is '¿' or '¡' or 'ñ' or 'Ñ') _spanishMarks = true;
+            }
+            bool dictionaries = _english is not null;
+            foreach (var t in Tokeniser.Tokenise(piece))
+            {
+                if (!t.IsWord) continue;
+                string w = t.Text.ToLowerInvariant();
+                _words.Add(w);
+                bool isEnglish = English.Contains(w);
+                if (isEnglish) _englishCount++;
+                if (w.Any(ch => char.IsLetter(ch) && ch > '\u024F')) _otherScript++;
+                bool excluded = Excluded(w);
+                for (int i = 0; i < _candidates.Count; i++)
+                {
+                    var cand = _candidates[i];
+                    if ((cand.List is { } list && OtherWord(list, w)) || (cand.Pack is { } p && p.Common.Contains(w) && !isEnglish && !excluded)) _common[i]++;
+                    else if (dictionaries && cand.Pack is { } pack && w.Length >= 4 && w.All(char.IsLetter) && !(cand.List?.Contains(w) ?? false)
+                             && !pack.Common.Contains(w) && !isEnglish && pack.Speller.IsValid(w) && !_english!.IsValid(w))
+                        _dictionary[i]++;
+                }
+            }
+        }
+
+        /// <summary>The language the text counted so far reads as: null for English (or too little to tell).</summary>
+        public string? Verdict()
+        {
+            int words = _words.Count;
+            if (_otherScript > 0 && _otherScript * 2 > words && _englishCount <= _otherScript / 3)
+            {
+                var known = _packs.Select(p => (p.Code, n: _words.Count(w => p.Speller.IsValid(w)))).Where(x => x.n > 0).OrderByDescending(x => x.n).FirstOrDefault();
+                return known.Code ?? Unknown;
+            }
+            int marks = Math.Min(3, _marks);
+            int best = -1, bestCount = 0, common = 0;
+            bool dictionaries = _english is not null && Learning.Tunables.LangSpanishDictionary.On;
+            for (int i = 0; i < _candidates.Count; i++)
+            {
+                var c = _candidates[i];
+                int n = _common[i];
+                int all = n + (dictionaries && c.Pack is not null ? _dictionary[i] : 0);
+                // D235: a tie goes to a language the user added ("bedankt, tot morgen" with Dutch added: German's list has
+                // "morgen", and "morgen" is an English word too, so Dutch had only "bedankt").
+                if (all > bestCount || (all > 0 && all == bestCount && c.Pack is not null && _candidates[best].Pack is null)) { best = i; bestCount = all; common = n; }
+            }
+            if (best < 0 && _spanishMarks) best = 0;
+            int bonus = bestCount > 0 || _spanishMarks ? marks : 0;
+            int foreign = bestCount + bonus;
+            // A short line with no English word in it ("Hola Jose,") needs only one. D145: only a short one: a 14-word English
+            // line with typos and no common word ("…building pas, email account, adn a desk ear he window.") counted as French.
+            bool isForeign = (foreign >= 2 && foreign > _englishCount * Learning.Tunables.LangForeignRatio.Value)
+                || (_englishCount == 0 && common + bonus >= 1 && words <= Learning.Tunables.LangShortLineWords.Int);   // D155
+            return isForeign && best >= 0 ? _candidates[best].Code : null;
+        }
     }
 
     private static bool Excluded(string w) => w is "a" or "no" or "me" or "come" or "son" or "pan" or "con" or "can" or "die";

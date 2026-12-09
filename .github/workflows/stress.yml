@@ -6,7 +6,8 @@
 # A failure opens an issue (or adds to the open one) with the scores and what was damaged: synthetic text only.
 # Stress v2.0 (user, 2026-12-07): the human typist (D219), Spanish (D220), lag budgets (D225), and its trip-ups:
 # clicks into the text, Ctrl+Z, paste, select-all and retype (D226); fast, steady and slow typists, and selections with
-# Shift+arrows and a double click (D230).
+# Shift+arrows and a double click (D230). D242: every run also times each key from sent to shown, with and without the
+# app, on a quiet and a busy PC (InvisibleTests); one of the three types on a busy PC throughout.
 name: Stress v2.0
 
 on:
@@ -31,9 +32,9 @@ jobs:
         # Escape, arrows back, words retyped, holds of their keys measured); a third types as the users who turned
         # suggestions off.
         include:
-          - { adversary: false, plain: false, kind: '0' }
-          - { adversary: true, plain: false, kind: '1' }
-          - { adversary: false, plain: true, kind: '2' }
+          - { adversary: false, plain: false, busy: false, kind: '0' }
+          - { adversary: true, plain: false, busy: false, kind: '1' }
+          - { adversary: false, plain: true, busy: true, kind: '2' }   # D242: on a PC kept busy, as the user's is
     uses: ./.github/workflows/e2e.yml
     with:
       slot: ${{ format('{0}{1}', github.run_number, matrix.kind) }}
@@ -42,6 +43,7 @@ jobs:
       adversary: ${{ matrix.adversary }}
       shapes: ${{ !matrix.adversary }}   # D195: the well-behaved model's runs type new generated emails, chat and lists
       plain: ${{ matrix.plain }}
+      busy: ${{ matrix.busy }}
       repeat: '1'
       editors: 'notepad,wpf,winforms,textarea,contenteditable,prosemirror,lexical,ckeditor,quill,tinymce,slate,intercom,tiptap,email,chat,teams'
 
@@ -62,6 +64,12 @@ jobs:
           {
             echo "Stress v2.0 run ${{ github.run_number }} failed: $URL"
             echo
+            for f in results/*/realtyping/invisible.md; do
+              [ -f "$f" ] || continue
+              echo "### Time from key to screen (D242): $(basename "$(dirname "$(dirname "$f")")")"
+              cat "$f"
+              echo
+            done
             for f in results/*/realtyping/summary.md; do
               [ -f "$f" ] || continue
               echo "### $(basename "$(dirname "$(dirname "$f")")")"

@@ -40,6 +40,10 @@ on:
         description: 'D219: the old typist (suggestions off, no Tab). Without it every run types as a person: suggestions taken with Tab and read back, marks straight after, Escape, arrows back, words retyped; holds of their keys measured'
         type: boolean
         default: false
+      busy:
+        description: 'D242: type with every core kept about 90% busy (a PC running the model, a build): the lag budgets still hold'
+        type: boolean
+        default: false
       editing:
         description: 'D208: run the editing test (edits mid-typing in every editor) instead'
         type: boolean
@@ -86,6 +90,10 @@ on:
         default: false
       plain:
         description: 'D219: the old typist (suggestions off, no Tab). Without it every run types as a person: suggestions taken with Tab and read back, marks straight after, Escape, arrows back, words retyped; holds of their keys measured'
+        type: boolean
+        default: false
+      busy:
+        description: 'D242: type with every core kept about 90% busy (a PC running the model, a build): the lag budgets still hold'
         type: boolean
         default: false
       editing:
@@ -266,6 +274,7 @@ jobs:
           GA_RT_SHAPES: ${{ inputs.shapes && '1' || '' }}
           GA_RT_HUMAN: ${{ inputs.plain && '0' || '' }}   # D219: empty (a push, the gate) types as a person
           GA_EDITING: ${{ inputs.editing && '1' || '' }}
+          GA_RT_BUSY: ${{ inputs.busy && '1' || '' }}   # D242
           GA_RT_SHAPES_SEED: ${{ inputs.slot || inputs.seed || '1' }}
           MSBUILDDISABLENODEREUSE: '1'
         run: |
@@ -294,6 +303,8 @@ jobs:
             $rows | ForEach-Object { Write-Host $_ }
           }
           # D219: what the human typist did with the suggestions, and the longest their keys waited.
+          # D242: how long keys took to show, with and without the app, on a quiet and a busy PC.
+          if (Test-Path artifacts/realtyping/invisible.md) { "`n### Time from key to screen (D242)`n" + (Get-Content artifacts/realtyping/invisible.md -Raw) | Add-Content $env:GITHUB_STEP_SUMMARY }
           if (Test-Path artifacts/realtyping/human.md) { "`n### Typed as a person (D219)`n" + (Get-Content artifacts/realtyping/human.md -Raw) | Add-Content $env:GITHUB_STEP_SUMMARY }
           if ($code -ne 0) { throw "E2E tests failed (exit code $code)" }
 

@@ -348,7 +348,7 @@ public sealed class CorrectionEngine
     /// </summary>
     private string? LanguageAt(FinishedWord? word)
     {
-        if (LanguageOf(CurrentParagraph()) is { } p) return p;
+        if (ParagraphLanguage() is { } p) return p;
         if (word is not { } w) return null;
         string sentence = Text.LanguageGuess.SentenceAt(Session.Typed, w.Start);
         if (Learning.Tunables.LangSentenceCheck.On && LanguageOf(sentence) is { } l) return l;
@@ -362,7 +362,7 @@ public sealed class CorrectionEngine
     /// </summary>
     private bool OnlyRemembered(FinishedWord word)
     {
-        return LanguageOf(CurrentParagraph()) is null && LanguageOf(Text.LanguageGuess.SentenceAt(Session.Typed, word.Start)) is null;
+        return ParagraphLanguage() is null && LanguageOf(Text.LanguageGuess.SentenceAt(Session.Typed, word.Start)) is null;
     }
 
     /// <summary>D220, D235: the language <paramref name="text"/> reads as, weighing every language pack (null: English).</summary>
@@ -431,7 +431,7 @@ public sealed class CorrectionEngine
     {
         if (_packs.Count == 0) return;   // without another language's dictionary, D116/D213 as before
         string sentence = Text.LanguageGuess.SentenceAt(Session.Typed, word.Start);
-        if ((LanguageOf(CurrentParagraph()) ?? LanguageOf(sentence)) is { } lang) Remember(lang);
+        if ((ParagraphLanguage() ?? LanguageOf(sentence)) is { } lang) Remember(lang);
         else if (Text.LanguageGuess.EnglishWords(sentence) >= 2) Remember(null);   // a sentence that is clearly English
     }
 
@@ -456,13 +456,41 @@ public sealed class CorrectionEngine
         else if (Text.LanguageGuess.EnglishWords(before) >= 3) Remember(null);
     }
 
-    private string CurrentParagraph()
+    /// <summary>
+    /// D242: the language of the paragraph being typed, as <see cref="LanguageOf"/> would give it. The paragraph's words
+    /// up to its last space are counted once (<see cref="Text.LanguageGuess.Tally"/>) and only the rest at each ask: it was
+    /// asked about whole, with both dictionaries, at every word (and at every word's first letter, D238), so the work and
+    /// garbage grew with the paragraph, and a long email made typing lag.
+    /// </summary>
+    private string? ParagraphLanguage()
     {
         string t = Session.Typed;
+        if (ReferenceEquals(t, _paraAsked)) return _paraLang;   // the same text: Typed is the same string until it changes
         int end = t.Length > 0 && t[^1] == '\n' ? t.Length - 1 : t.Length;
         int start = end == 0 ? 0 : t.LastIndexOf('\n', end - 1) + 1;
-        return t[start..end];
+        bool same = _paraTally is not null && _paraStart == start && _paraCut <= end
+            && string.CompareOrdinal(t, start, _paraText, start, _paraCut - start) == 0;
+        if (!same)
+        {
+            _paraTally = new Text.LanguageGuess.Tally(_packs, _english);
+            _paraStart = _paraCut = start;
+        }
+        _paraText = t;
+        int cut = start;
+        for (int i = end - 1; i >= start; i--)
+            if (char.IsWhiteSpace(t[i])) { cut = i + 1; break; }
+        if (cut > _paraCut) { _paraTally!.Add(t, _paraCut, cut); _paraCut = cut; }
+        Text.LanguageGuess.Tally all = _paraTally!;
+        if (end > _paraCut) { all = all.Copy(); all.Add(t, _paraCut, end); }
+        _paraAsked = t;
+        return _paraLang = all.Verdict();
     }
+
+    private Text.LanguageGuess.Tally? _paraTally;
+    private string _paraText = "";
+    private int _paraStart, _paraCut;
+    private string? _paraAsked;
+    private string? _paraLang;
 
     private bool? _targetOk;
 
