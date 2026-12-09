@@ -38,7 +38,9 @@ export default {
     try {
       await file(report, env);
     } catch (e) {
-      return new Response("Could not file the report", { status: 502 });
+      // Why, in our own words only ("issue 401", "relay not configured"): never the token or the report.
+      const why = /^(relay not configured|screenshot \d{3}|issue \d{3})$/.test(e?.message || "") ? e.message : "GitHub unreachable";
+      return new Response(`Could not file the report (${why})`, { status: 502 });
     }
     return new Response(JSON.stringify({ id: report.id }), { status: 202, headers: { "content-type": "application/json" } });
   },
