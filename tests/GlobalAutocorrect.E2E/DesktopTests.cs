@@ -237,7 +237,8 @@ public sealed class DesktopTests
             ui.SetApartmentState(ApartmentState.STA);
             ui.IsBackground = true;   // a failed test must not keep the test host alive
             ui.Start();
-            Assert.True(ready.Wait(10_000, TestContext.Current.CancellationToken), "the WPF window did not open");
+            // Stress 115 (adversary slot): WPF's first window on a loaded runner took longer than 10 s; the app was not involved.
+            Assert.True(ready.Wait(30_000, TestContext.Current.CancellationToken), "the WPF window did not open");
             (_window, _box) = (window!, box!);
             nint hwnd = _window.Dispatcher.Invoke(() => new System.Windows.Interop.WindowInteropHelper(_window).Handle);
             Desk.BringToFront(hwnd);   // a click on a window behind the foreground one can be refused

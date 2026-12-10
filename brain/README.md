@@ -212,6 +212,7 @@ Under `"words"`, by list name: `{ "add": [...], "remove": [...] }`. Added entrie
 | `Words.SpellingPairsKnownOnly` | pairs, exact case | 3 | D133: UK=US pairs that also look like typo fixes ("untill"), only for a word the dictionary knows |
 | `Sentence.Abbreviations` | words | 26 | 4.4.a: words whose full stop doesn't end a sentence (for the AI's context) |
 | `Tidy.Abbreviations` | words | 34 | D55: words after which the next word doesn't get a sentence capital |
+| `Tidy.ShiftedSmallWords` | words | 20 | D78, D253: two-letter words that Shift held a moment too long turns into capitals, fixed where a sentence or the text starts ("IF" -> "If", "HI" -> "Hi"); never IT, US, UK, OK |
 | `Lang.English` | words | 88 | D116: common English words that make a sentence English (other languages get no fixes) |
 | `Lang.Spanish` | words | 193 | D116, D213: common Spanish words that are not English ones (a sentence full of them gets no fixes) |
 | `Lang.French` | words | 71 | D116, D213: common French words that are not English ones (a sentence full of them gets no fixes) |

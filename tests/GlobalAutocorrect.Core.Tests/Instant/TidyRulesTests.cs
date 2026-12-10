@@ -81,6 +81,9 @@ public class TidyRulesTests
     [InlineData("and WHen ", "and When ")]
     [InlineData("access, etc.\n\nIF ", "access, etc.\n\nIf ")]   // the user's Intercom reply
     [InlineData("done. IN ", "done. In ")]
+    [InlineData("HI ", "Hi ")]                        // D253: the first word of an email (user's screenshot, Intercom)
+    [InlineData("HI, ", "Hi, ")]
+    [InlineData("Thanks.\nHI ", "Thanks.\nHi ")]
     public void R4_3_D78_TwoInitialCapitalsAreOneCapital(string typed, string expected) => Assert.Equal(expected, After(typed));
 
     [Theory]
@@ -89,6 +92,8 @@ public class TidyRulesTests
     [InlineData("done. OK ")]
     [InlineData("PLEASE READ. IF ")]                // the text around it is in capitals: shouting, not a slip
     [InlineData("and IF ")]                         // mid-sentence two letters: could be meant
+    [InlineData("IT ")]                             // D253: at the start too, abbreviations stay
+    [InlineData("the state of HI ")]
     [InlineData("the NHs ")]                        // not a word with one capital
     public void R4_3_D78_CapitalsThatMayBeMeantStay(string typed) => Assert.Null(After(typed));
 

@@ -45,11 +45,8 @@ public sealed class TidyRules(ISpellChecker speller)
     private static readonly System.Text.RegularExpressions.Regex TwoInitialCapitals = new(@"^(\p{Lu})(\p{Lu})(\p{Ll}+)[.,;:!?]?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     private static readonly System.Text.RegularExpressions.Regex TwoLetterCaps = new(@"^(\p{Lu})(\p{Lu})[.,;:!?]?$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>D78: two-letter small words that Shift held a moment too long turns into capitals.</summary>
-    private static readonly HashSet<string> SmallWords = new(StringComparer.Ordinal)
-    {
-        "IF", "IN", "IS", "ON", "TO", "WE", "MY", "ME", "SO", "AN", "AT", "AS", "BE", "BY", "DO", "GO", "HE", "OR", "OF",
-    };
+    /// <summary>D78, D253: two-letter small words that Shift held a moment too long turns into capitals (the brain's list).</summary>
+    private static Learning.WordList SmallWords => Learning.WordLists.TidyShiftedSmallWords;
 
     // D78: Shift held a moment too long: "THe" → "The", and at the start of a sentence or line "IF" → "If" (the user's
     // Intercom reply). Never when the text before is in capitals too (shouting), never IT, US, UK, OK and the like.
@@ -66,7 +63,9 @@ public sealed class TidyRules(ISpellChecker speller)
         if (!m.Success || !SmallWords.Contains(m.Groups[1].Value + m.Groups[2].Value) || PreviousWordIsCapitals(typed, start)) return null;
         int i = start - 1;
         while (i >= 0 && typed[i] == ' ') i--;
-        if (i < 0 || typed[i] is not ('.' or '!' or '?' or '\n')) return null;   // only where a capital is due anyway
+        // Only where a capital is due anyway. D253: the start of the text is one ("HI Matthew," as the first word of an
+        // email was left as typed).
+        if (i >= 0 && typed[i] is not ('.' or '!' or '?' or '\n')) return null;
         return new TidyFix(start + 1, start + 2, m.Groups[2].Value, m.Groups[2].Value.ToLowerInvariant(), "two-capitals");
     }
 

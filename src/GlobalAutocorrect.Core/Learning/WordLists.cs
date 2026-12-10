@@ -133,6 +133,10 @@ public static class WordLists
     ]);
 
     // ---- Language ----
+    public static readonly WordList TidyShiftedSmallWords = Define("Tidy.ShiftedSmallWords", "D78, D253: two-letter words that Shift held a moment too long turns into capitals, fixed where a sentence or the text starts (\"IF\" -> \"If\", \"HI\" -> \"Hi\"); never IT, US, UK, OK", [
+        "IF", "IN", "IS", "ON", "TO", "WE", "MY", "ME", "SO", "AN", "AT", "AS", "BE", "BY", "DO", "GO", "HE", "OR", "OF", "HI",
+    ]);
+
     public static readonly WordList English = Define("Lang.English", "D116: common English words that make a sentence English (other languages get no fixes)", [
         "a", "the", "and", "to", "of", "in", "is", "it", "you", "that", "for", "on", "with", "this", "are", "be", "was", "have",
         "i", "we", "not", "but", "at", "your", "my", "can", "will", "do", "so", "if", "as", "all", "just", "from", "they",
