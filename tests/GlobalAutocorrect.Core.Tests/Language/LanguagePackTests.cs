@@ -76,6 +76,23 @@ public sealed class LanguagePackTests
     }
 
     [Fact]
+    public void R1_9_D251_ATieBetweenAddedLanguagesGoesToTheOneThatKnowsTheWords()
+    {
+        // Languages eval (made-up text): French "Le restaurant" with Spanish and French added tied on "le" and went to
+        // Spanish, listed first, so "restaurant" was fixed into Spanish ("restaurante") as it was typed.
+        var french = LanguagePack.Load(MakePackDir([.. FrenchWords, "restaurant", "excellent"]), "fr", "French", HunspellTests.Shared, null)!;
+        var spanish = LanguagePack.Spanish(SpanishAssets.Speller, null);
+        Assert.Equal("fr", LanguageGuess.Language("Le restaurant", [spanish, french], HunspellTests.Shared));
+        Assert.Equal("es", LanguageGuess.Language("Le restaurante", [spanish, french], HunspellTests.Shared));
+        try
+        {
+            Core.Learning.Tunables.Apply(new Dictionary<string, double> { ["Lang.TieByDictionary"] = 0 });
+            Assert.Equal("es", LanguageGuess.Language("Le restaurant", [spanish, french], HunspellTests.Shared));
+        }
+        finally { Core.Learning.Tunables.Apply(null); }
+    }
+
+    [Fact]
     public void R1_9_D235_AnotherScriptIsNeverEnglish()
     {
         Assert.Equal(LanguageGuess.Unknown, LanguageGuess.Language("Привет, как дела сегодня?", [], HunspellTests.Shared));

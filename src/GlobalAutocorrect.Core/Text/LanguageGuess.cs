@@ -81,7 +81,7 @@ public static class LanguageGuess
         private readonly IReadOnlyList<LanguagePack> _packs;
         private readonly Instant.ISpellChecker? _english;
         private readonly List<Candidate> _candidates;
-        private readonly int[] _common, _dictionary;
+        private readonly int[] _common, _dictionary, _known;
         private readonly List<string> _words = [];
         private int _englishCount, _otherScript, _marks;
         private bool _spanishMarks;
@@ -93,6 +93,7 @@ public static class LanguageGuess
             _candidates = Candidates(packs);
             _common = new int[_candidates.Count];
             _dictionary = new int[_candidates.Count];
+            _known = new int[_candidates.Count];
         }
 
         private Tally(Tally from)
@@ -102,6 +103,7 @@ public static class LanguageGuess
             _candidates = from._candidates;
             _common = (int[])from._common.Clone();
             _dictionary = (int[])from._dictionary.Clone();
+            _known = (int[])from._known.Clone();
             _words = [.. from._words];
             (_englishCount, _otherScript, _marks, _spanishMarks) = (from._englishCount, from._otherScript, from._marks, from._spanishMarks);
         }
@@ -133,9 +135,11 @@ public static class LanguageGuess
                 if (isEnglish) _englishCount++;
                 if (w.Any(ch => char.IsLetter(ch) && ch > '\u024F')) _otherScript++;
                 bool excluded = Excluded(w);
+                bool tieBreak = Learning.Tunables.LangTieByDictionary.On && w.All(char.IsLetter);
                 for (int i = 0; i < _candidates.Count; i++)
                 {
                     var cand = _candidates[i];
+                    if (tieBreak && cand.Pack is { } kp && kp.Speller.IsValid(w)) _known[i]++;   // D251
                     if ((cand.List is { } list && OtherWord(list, w)) || (cand.Pack is { } p && p.Common.Contains(w) && !isEnglish && !excluded)) _common[i]++;
                     else if (dictionaries && cand.Pack is { } pack && w.Length >= 4 && w.All(char.IsLetter) && !(cand.List?.Contains(w) ?? false)
                              && !pack.Common.Contains(w) && !isEnglish && pack.Speller.IsValid(w) && !_english!.IsValid(w))
@@ -163,7 +167,11 @@ public static class LanguageGuess
                 int all = n + (dictionaries && c.Pack is not null ? _dictionary[i] : 0);
                 // D235: a tie goes to a language the user added ("bedankt, tot morgen" with Dutch added: German's list has
                 // "morgen", and "morgen" is an English word too, so Dutch had only "bedankt").
-                if (all > bestCount || (all > 0 && all == bestCount && c.Pack is not null && _candidates[best].Pack is null)) { best = i; bestCount = all; common = n; }
+                // D251: then to the language whose dictionary knows more of the words: "Le restaurant" with Spanish and French
+                // added tied on "le" and went to Spanish (listed first), so "restaurant" became "restaurante".
+                if (all > bestCount || (all > 0 && all == bestCount && c.Pack is not null && _candidates[best].Pack is null)
+                    || (all > 0 && all == bestCount && c.Pack is not null && _candidates[best].Pack is not null && _known[i] > _known[best]))
+                { best = i; bestCount = all; common = n; }
             }
             if (best < 0 && _spanishMarks) best = 0;
             int bonus = bestCount > 0 || _spanishMarks ? marks : 0;

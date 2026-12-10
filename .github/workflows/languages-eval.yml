@@ -63,6 +63,13 @@ jobs:
           "## English tuning slice with five languages added (D251)" >> $env:GITHUB_STEP_SUMMARY
           if (Test-Path artifacts/with-languages/eval-report-tuning.md) { Get-Content artifacts/with-languages/eval-report-tuning.md -TotalCount 25 >> $env:GITHUB_STEP_SUMMARY }
 
+      - name: The same English slice, no languages added (to compare)
+        if: always()
+        run: |
+          dotnet run --project tools/GlobalAutocorrect.Eval -c Release --no-build -- run --set tuning --n 60 --out artifacts/english-only --timeout 600
+          "## The same English slice, English only (D251)" >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path artifacts/english-only/eval-report-tuning.md) { Get-Content artifacts/english-only/eval-report-tuning.md -TotalCount 12 >> $env:GITHUB_STEP_SUMMARY }
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v5
