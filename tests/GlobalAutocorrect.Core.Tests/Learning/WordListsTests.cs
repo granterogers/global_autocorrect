@@ -93,6 +93,27 @@ public sealed class WordListsTests
         finally { Reset(); }
     }
 
+    /// <summary>
+    /// D248 (stress runs, three editors: "I'd like to reschedule uy appointment" left as typed): the model's "my" is no
+    /// function word, so D190 didn't apply, and one letter of two is past the brain's 0.45 closeness bar.
+    /// </summary>
+    [Fact]
+    public void R4_5_D248_ASlipInAShortNonWordThatShouldBeACommonWordIsFixed()
+    {
+        var rules = new EditRules(new EditRuleSettings { MaxNormalisedDistance = 0.45 }, Speller, _ => false);
+        string Fix(string a, string b) => TextEdit.ApplyAll(a, rules.Filter(a, b, WordDiff.Compute(a, b)).Accepted);
+        try
+        {
+            const string typed = "I'd like to reschedule uy appointment", meant = "I'd like to reschedule my appointment";
+            Assert.Equal(meant, Fix(typed, meant));
+            Assert.Equal("Can you send it to me today", Fix("Can you send it to ne today", "Can you send it to me today"));
+            Assert.Equal("Please call us today", Fix("Please call us today", "Please call me today"));   // "us" is a word: the model's choice, refused
+            Use(Brain("{}", """{ "Rules.ShortCommonWordSlip": 0 }"""));
+            Assert.Equal(typed, Fix(typed, meant));                                                        // off from the brain
+        }
+        finally { Reset(); }
+    }
+
     /// <summary>D192 (user report, Intercom: "Best Wihes," never fixed: one word of two is over the brain's 0.4 changed share).</summary>
     [Fact]
     public void R4_5_D192_ATwoWordLineCanHaveOneWordFixed()

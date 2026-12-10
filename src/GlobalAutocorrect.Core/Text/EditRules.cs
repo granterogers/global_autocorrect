@@ -481,7 +481,10 @@ public sealed class EditRules(EditRuleSettings settings, ISpellChecker speller, 
         // Exactly two letters: a one-letter word keeps D27's neighbouring-key test ("q" → "a" yes, "q" → "I" no).
         bool shortFunctionSlip = Learning.Tunables.RuleShortFunctionWordSlip.On && distance == 1 && a.Length == 2
                                  && e.OriginalWords.Count == 1 && e.NewWords.Count == 1 && !char.IsUpper(e.OriginalWords[0][0])
-                                 && Learning.WordLists.Function.Contains(e.NewWords[0])
+                                 // D248 (stress runs: "reschedule uy appointment" left as typed): or a common English word
+                                 // ("my", "me", "we"), when what was typed is no word at all.
+                                 && (Learning.WordLists.Function.Contains(e.NewWords[0])
+                                     || (Learning.Tunables.RuleShortCommonWordSlip.On && Learning.WordLists.English.Contains(e.NewWords[0]) && !IsKnown(e.OriginalWords[0])))
                                  && !Learning.WordLists.Function.Contains(e.OriginalWords[0]) && !Learning.WordLists.English.Contains(e.OriginalWords[0]);
         bool likelySlips = oneLikelySlip || twoLikelySlips || shortFunctionSlip;
         if (!likelySlips && Similarity.NormDist(a, b) > settings.MaxNormalisedDistance) return RejectReason.TooDissimilar;
