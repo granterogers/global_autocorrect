@@ -295,3 +295,6 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D243 (7.4, 11.3):** The stress runs' duplicated text was the test typist leaving a suggestion in when a fix landed as it pressed Tab; it now finds the suggestion at the caret. 3 tests; no app change.
 - **D244 (10.2):** A language's suggester is built only when the user isn't typing (2 s without a key), and an added language's at the first quiet moment after start: building it mid-typing caused a 243 ms collection pause and a key 110 ms late. 1 test.
 - **D245 (7.4):** No space left before a full stop: Enter typed straight after a Tab completion and "." is held until the space is out, and "word ." is tidied at a sentence end and in Spanish too ("." and ","). Brain switch Tidy.MarkSpaceAlways. 9 tests.
+
+- **D246 (8.6, 11.3):** Refused AI edits logged as reason codes and counts (never text); every E2E run lists its missed words in missed.md. 2 tests.
+- **D247 (4.3):** "Cheesr," no longer becomes "Cheese," (brain fix) and "vBest," becomes "Best," (a neighbouring key before a capital is a slip, not code; brain switch Instant.StrayBeforeCapital). 11 tests.

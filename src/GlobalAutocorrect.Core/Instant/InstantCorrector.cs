@@ -57,6 +57,8 @@ public sealed class InstantCorrector(ISpellChecker speller, ISuggester suggester
         // ("IT" is a word, so it was returned above: the AI decides it from the context.)
         if (Learning.Tunables.InstantHeldShift.On && word.Length >= 3 && Capitals.HeldShift(word) is { } meant
             && (speller.IsValid(meant) || speller.IsValid(meant.ToLowerInvariant()))) return meant;
+        // D247: "vBest" → "Best": the stray key before the capital goes, when what is left is a word as it stands.
+        if (Tokeniser.StrayKeyBeforeCapital(word)) return speller.IsValid(word[1..]) ? word[1..] : null;
         if (names is { Count: > 0 } && Learning.Tunables.InstantNames.On)
         {
             if (names.Contains(word, StringComparer.OrdinalIgnoreCase)) return null;   // a name on screen is not a typo

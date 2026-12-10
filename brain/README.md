@@ -144,6 +144,7 @@ Switches are 1 (on) or 0 (off).
 | `Rules.OneChangeLineWords` | 2 | 1–3 | D192: with Rules.OneWordLine on, a line of up to this many words may have one word fixed ("Best Wihes,") |
 | `Instant.Contractions` | 1 | 0–1 | D172: a contraction typed without its apostrophe becomes that contraction ("wasnt" → "wasn't") |
 | `Instant.KeepAccents` | 1 | 0–1 | D213: a word with an accented letter (café, résumé) is left to the AI, never fixed by the instant layer |
+| `Instant.StrayBeforeCapital` | 1 | 0–1 | D247: a key next to the capital's hit just before it is taken out ("vBest" → "Best"); off, such a word is left as code |
 | `Instant.HeldShift` | 1 | 0–1 | D96: Shift held into the second letter is fixed ("THe" → "The") |
 | `Instant.Names` | 1 | 0–1 | D92: a slip of a name shown near the field becomes that name |
 | `Tidy.SpaceBeforePunctuation` | 1 | 0–1 | D55: "steps ." → "steps." |

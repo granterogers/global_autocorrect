@@ -82,7 +82,7 @@ public static partial class Tokeniser
 
     private static bool HasInnerCapital(string w)
     {
-        if (IsArticleRunIntoAWord(w)) return false;
+        if (IsArticleRunIntoAWord(w) || StrayKeyBeforeCapital(w)) return false;
         for (int i = 1; i < w.Length; i++)
         {
             if (!char.IsUpper(w[i]) || !char.IsLower(w[i - 1])) continue;
@@ -92,6 +92,15 @@ public static partial class Tokeniser
         }
         return false;
     }
+
+    /// <summary>
+    /// D247 (stress runs: "vBest," on a sign-off line, left as typed in every editor): a key next to the capital's (or the
+    /// same key) hit just before it, Shift not yet down. Not code: identifiers start with a word ("eBay", "iPhone",
+    /// "toString"), not a neighbouring letter. One letter, one capital, lower case to the end. Switch: Instant.StrayBeforeCapital.
+    /// </summary>
+    public static bool StrayKeyBeforeCapital(string w) =>
+        Learning.Tunables.InstantStrayBeforeCapital.On && w.Length >= 3 && char.IsLower(w[0]) && char.IsUpper(w[1])
+        && w.Skip(2).All(char.IsLower) && (w[0] == char.ToLowerInvariant(w[1]) || Instant.TypoChannel.AreNeighbours(w[0], w[1]));
 
     /// <summary>
     /// D54: "theServicees", "aCustomer": an article with the space after it missed, before a capitalised word. Not code:
