@@ -124,6 +124,8 @@ public sealed class KeyboardHook : IKeyMonitor, IDisposable
         bool injected = !enterReplay && (k.flags & LLKHF_INJECTED) != 0 && !_untaggedInjectedIsPhysical;
         bool down = wParam is WM_KEYDOWN or WM_SYSKEYDOWN;
         long at = NowMs(Stopwatch.GetTimestamp());
+        // D255: the up of a Tab that took a suggestion is swallowed before any hold (a completion hold starts at that Tab).
+        if (!down && !injected && k.vkCode == VK_TAB && _swallowTabUp) { _swallowTabUp = false; TrackModifier(k.vkCode, down); return 1; }
         // D154: Enter in a field that sends on Enter, while a fix for the line is on its way, waits (with any key after it).
         if (!injected && !enterReplay && EnterGate.TryHold(k.vkCode, k.scanCode, k.flags, down, _shift || _ctrl || _alt || _win))
             return 1;
@@ -148,6 +150,8 @@ public sealed class KeyboardHook : IKeyMonitor, IDisposable
             if (k.vkCode == VK_TAB && !ctrl && !alt && !win && !shift && SuggestionArm.TryConsume(prev))
             {
                 _swallowTabUp = true;
+                // D255: the keys typed after Tab wait for the completion, so they always come after it.
+                if (Core.Learning.Tunables.SuggestHoldKeysForCompletion.Int > 0) EnterGate.HoldForCompletion(Core.Learning.Tunables.SuggestHoldKeysForCompletion.Int);
                 Enqueue(RawKind.AcceptSuggestion, k, true, false, at);
                 return 1;
             }

@@ -101,6 +101,58 @@ public static class EnterGate
         }
     }
 
+    private static bool _completionHold;
+
+    /// <summary>
+    /// D255 (E2E, Intercom and chat: "Dan it makes my life Dan, it makes my life so much easier"): Tab took a suggestion
+    /// while a fix was being written; the completion went in 1.5 s later, and the keys typed meanwhile landed around it.
+    /// Hook thread, when Tab takes a suggestion: the keys typed after it wait until the completion is in
+    /// (<see cref="CompletionIn"/>), or <see cref="HoldMs"/>-style timeout, in order.
+    /// </summary>
+    public static void HoldForCompletion(int ms)
+    {
+        lock (Gate)
+        {
+            if (_state != State.Idle) return;
+            _state = State.Holding;
+            _completionHold = true;
+            _window = Foreground();
+            _heldAt = Environment.TickCount64;
+            Schedule(ms);
+        }
+    }
+
+    /// <summary>
+    /// D255: the engine typed the completion: the keys held behind it go, in order. An Enter among them stays held, as a
+    /// hold of its own (the engine settles it as it does any Enter: D245's space, D250).
+    /// </summary>
+    public static void CompletionIn()
+    {
+        lock (SendGate)
+        {
+            Batch batch = default;
+            lock (Gate)
+            {
+                if (_state != State.Holding || !_completionHold) return;
+                _completionHold = false;
+                int enter = Held.FindIndex(k => k.Vk == VK_RETURN && k.Down);
+                if (enter < 0) batch = TakeHeldLocked("completion in");
+                else
+                {
+                    var before = Held.Take(enter).ToArray();
+                    Held.RemoveRange(0, enter);
+                    _heldAt = Environment.TickCount64;
+                    Interlocked.Exchange(ref _started, 1);
+                    Schedule(_holdMs);
+                    if (before.Length > 0)
+                        batch = new Batch(before.Select(k => KeyHold.ToInput(k.Vk, k.Scan, k.Flags, k.Down, ReplayTag)).ToArray(),
+                                          $"enter-hold: released {before.Length} key events (completion in, Enter still held) (D255, no text)");
+                }
+            }
+            Deliver(batch);
+        }
+    }
+
     /// <summary>The engine's side: true once for each hold that began since it last asked.</summary>
     public static bool TakeStarted() => Interlocked.Exchange(ref _started, 0) == 1;
 
@@ -164,7 +216,7 @@ public static class EnterGate
                     Schedule(30);
                     return;
                 }
-                if (_state == State.Holding) batch = TakeHeldLocked("timeout");
+                if (_state == State.Holding) { _completionHold = false; batch = TakeHeldLocked("timeout"); }
                 // Draining: keys that came after the release go now, behind it; none came: done.
                 else if (_state == State.Draining) { if (Held.Count > 0) batch = TakeHeldLocked("after"); else _state = State.Idle; }
             }
@@ -223,6 +275,6 @@ public static class EnterGate
     /// <summary>Tests only.</summary>
     public static void Reset()
     {
-        lock (Gate) { _state = State.Idle; Held.Clear(); _armed = false; _started = 0; _holdMs = 1500; Cancel(); }
+        lock (Gate) { _state = State.Idle; Held.Clear(); _armed = false; _started = 0; _holdMs = 1500; _completionHold = false; Cancel(); }
     }
 }

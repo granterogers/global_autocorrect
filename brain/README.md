@@ -17,6 +17,7 @@ Switches are 1 (on) or 0 (off).
 | `Enter.MaxHoldMs` | 1500 | 300–3000 | D154: the longest Enter is held |
 | `Enter.HardCapMs` | 4000 | 1000–8000 | D154: the longest, even while a write is in progress |
 | `Enter.SendsAfter` | 1.5 | 1–5 | D154: sends seen (fading) before a field counts as sending on Enter |
+| `Suggest.HoldKeysForCompletion` | 1500 | 0–3000 | D255: after Tab takes a suggestion, the keys typed next wait at most this long for the completion to be typed, so they always land after it ("Dan it makes my life Dan, it makes my life" when a fix was being written at the Tab); 0 = off |
 | `Enter.LineHoldMs` | 800 | 0–2000 | D254, user: "when I start a new line quickly ... that somehow trips you up": in any field, Enter on a line with a likely typo waits this long at most for the line's AI fixes, so they land on their own line (0 = off: only the instant fix waits) |
 | `Enter.InstantHoldMs` | 400 | 0–1500 | D156: in any field, Enter waits this long at most for the instant fix of the word just finished (0 = off) |
 | `Enter.InstantOnlyWhileHeld` | 1 | 0–1 | D222: while Enter is held for an instant fix, only instant fixes are written (an AI write far back had held Enter past its budget in CKEditor) |

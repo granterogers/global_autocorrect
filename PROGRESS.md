@@ -304,3 +304,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D252 (1.9):** A tie between two added languages goes to the one whose dictionary knows the words, so French isn't fixed into Spanish ("restaurante"). Brain switch Lang.TieByDictionary. 1 test. First language scores: de 97%, it 98%, pt 95%, es 93%, fr 88%.
 - **D253 (4.3):** "HI" at the start of a message becomes "Hi" (Shift held too long; the start of the text now counts, and the list is in the brain as Tidy.ShiftedSmallWords). 5 tests.
 - **D254 (4.6):** Enter on a line with a likely typo waits (at most Enter.LineHoldMs, 800 ms) for the line's AI fixes, so a fast new line no longer leaves them behind a line break. 10 tests.
+- **D255 (7.4):** Keys typed after Tab wait until the completion is in, so a completion that comes late (a fix being written) can't land among them. 3 Windows tests.

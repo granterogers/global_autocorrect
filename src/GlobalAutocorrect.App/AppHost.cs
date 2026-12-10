@@ -283,7 +283,12 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>Types the accepted suggestion as our own input, on the engine thread (7.4).</summary>
     /// <param name="typed">D80: called once the text is in the field, so the next word can be guessed straight away.</param>
     public void AcceptSuggestion(string completion, Action? typed = null) =>
-        _loop?.Post(e => { if (e.InsertAtCaret(completion)) typed?.Invoke(); });
+        _loop?.Post(e =>
+        {
+            bool done = e.InsertAtCaret(completion);
+            Windows.Input.EnterGate.CompletionIn();   // D255: the keys typed after Tab go now, behind the completion
+            if (done) typed?.Invoke();
+        });
 
     /// <summary>Paused/resumed, model loaded or unloaded: the tray and Home page refresh.</summary>
     public event Action? StateChanged;

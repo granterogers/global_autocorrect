@@ -155,4 +155,50 @@ public sealed class EnterGateTests : IDisposable
         Thread.Sleep(EnterGate.MaxHoldMs + 400);   // the engine never said the fixes were in
         Assert.Single(_sent);
     }
+
+    [Fact]
+    public void R7_4_D255_KeysTypedAfterTabWaitForTheCompletionThenGoInOrder()
+    {
+        // E2E (Intercom, chat): Tab took a suggestion while a fix was being written; the completion went in 1.5 s later and
+        // the keys typed meanwhile ended up around it ("Dan it makes my life Dan, it makes my life").
+        EnterGate.HoldForCompletion(1500);
+        Assert.True(EnterGate.Holding);
+        Assert.True(Key('D', true));
+        Assert.True(Key('D', false));
+        Assert.Empty(_sent);
+        EnterGate.CompletionIn();
+        var first = Assert.Single(_sent);
+        Assert.Equal([(ushort)'D', (ushort)'D'], first.Select(i => i.U.ki.wVk));
+        for (int i = 0; i < 100 && EnterGate.Holding; i++) Thread.Sleep(10);
+        Assert.False(EnterGate.Holding);
+        Assert.False(EnterGate.TakeStarted());
+    }
+
+    [Fact]
+    public void R7_4_D255_AnEnterTypedAfterTabStaysHeldAsAnEnterHold()
+    {
+        // D250's case: "." and Enter straight after the completion; Enter must wait for the space's takeback as usual.
+        EnterGate.HoldForCompletion(1500);
+        Assert.True(Key(0xBE, true));
+        Assert.True(Key(VK_RETURN, true));
+        Assert.True(Key('H', true));
+        EnterGate.CompletionIn();
+        var first = Assert.Single(_sent);
+        Assert.Equal([(ushort)0xBE], first.Select(i => i.U.ki.wVk));
+        Assert.True(EnterGate.Holding);           // Enter and what follows still wait
+        Assert.True(EnterGate.TakeStarted());     // the engine settles it as an Enter hold
+        EnterGate.Release("instant fix in");
+        Assert.Equal((ushort)VK_RETURN, _sent[1][0].U.ki.wVk);
+    }
+
+    [Fact]
+    public void R7_4_D255_ACompletionThatNeverComesLetsTheKeysGoAtTheTimeout()
+    {
+        EnterGate.HoldForCompletion(100);
+        Assert.True(Key('X', true));
+        for (int i = 0; i < 100 && _sent.Count == 0; i++) Thread.Sleep(10);
+        Assert.Equal([(ushort)'X'], Assert.Single(_sent).Select(i => i.U.ki.wVk));
+        EnterGate.CompletionIn();                 // late: nothing more happens
+        Assert.Single(_sent);
+    }
 }

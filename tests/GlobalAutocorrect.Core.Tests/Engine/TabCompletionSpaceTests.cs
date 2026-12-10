@@ -7,6 +7,7 @@ namespace GlobalAutocorrect.Core.Tests.Engine;
 /// D216 (user report, Intercom: "I click on tab to autocomplete... then I put a period, and there's a space before the
 /// period"): Tab types the word and a space (D80); a mark typed straight after goes where that space is.
 /// </summary>
+[Collection("Tunables")]   // D245's switch test changes a brain value, as other Tunables tests do
 public sealed class TabCompletionSpaceTests
 {
     [Theory]
