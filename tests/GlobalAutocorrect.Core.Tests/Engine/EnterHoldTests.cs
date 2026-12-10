@@ -123,4 +123,36 @@ public sealed class EnterHoldTests
         Assert.False(h.Engine.LineFixesPending);
         Assert.Equal("Fish and chips by the harbour", h.Text);
     }
+
+    [Theory]
+    [InlineData("Did yo uget a chance to review my last email?", true)]     // the user's Intercom email (shape)
+    [InlineData("Thas for and updates.", true)]
+    [InlineData("Best wsihes,", true)]
+    [InlineData("Best wsihes", true)]                                        // the word being typed counts too
+    [InlineData("Hi Sarah, thanks for the quick reply.", false)]
+    [InlineData("Thanks Marta, see you on Monday at 10:30", false)]         // names and times aren't typos
+    [InlineData("Hola Marta, nos vemos en la oficina el martes.", false)]   // another language
+    [InlineData("Fixed teh\nAll good here", false)]                          // only the line being typed
+    public void R4_6_D254_ALineWithALikelyTypoIsSeen(string typed, bool expected)
+    {
+        var h = new Harness(model: s => s, latencyMs: 50);
+        h.Type(typed);
+        Assert.Equal(expected, h.Engine.LineHasLikelyTypo());
+    }
+
+    [Fact]
+    public void R4_6_D254_EnterHeldForTheLinesFixesLetsThemLandOnTheirOwnLine()
+    {
+        // The user's Intercom email (made-up twin): each line ended with Enter straight away and none was fixed. What the
+        // input loop does when Enter comes on such a line: the line goes to the AI now, Enter waits until its fix is in.
+        var h = new Harness(model: s => s.Replace("yo uget", "you get"), latencyMs: 300);
+        h.Type("Did yo uget a chance to review my last email?");
+        Assert.True(h.Engine.LineHasLikelyTypo());
+        h.Engine.CheckLineNow();
+        for (int t = 0; t < 1200 && h.Engine.LineFixesPending; t += 25) { h.Clock.Advance(25); h.Engine.Tick(); }
+        Assert.False(h.Engine.LineFixesPending);
+        Assert.Equal("Did you get a chance to review my last email?", h.Text);   // written before the line break
+        h.Type("\n\nThanks");
+        Assert.Equal("Did you get a chance to review my last email?\n\nThanks", h.Text);
+    }
 }

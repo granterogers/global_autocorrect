@@ -50,6 +50,7 @@ public static class Tunables
     public static readonly Tunable EnterMaxHoldMs = Define("Enter.MaxHoldMs", 1500, 300, 3000, "D154: the longest Enter is held");
     public static readonly Tunable EnterHardCapMs = Define("Enter.HardCapMs", 4000, 1000, 8000, "D154: the longest, even while a write is in progress");
     public static readonly Tunable EnterSendsAfter = Define("Enter.SendsAfter", 1.5, 1, 5, "D154: sends seen (fading) before a field counts as sending on Enter");
+    public static readonly Tunable EnterLineHoldMs = Define("Enter.LineHoldMs", 800, 0, 2000, "D254, user: \"when I start a new line quickly ... that somehow trips you up\": in any field, Enter on a line with a likely typo waits this long at most for the line's AI fixes, so they land on their own line (0 = off: only the instant fix waits)");
     public static readonly Tunable EnterInstantHoldMs = Define("Enter.InstantHoldMs", 400, 0, 1500, "D156: in any field, Enter waits this long at most for the instant fix of the word just finished (0 = off)");
     public static readonly Tunable EnterInstantOnlyWhileHeld = Define("Enter.InstantOnlyWhileHeld", 1, 0, 1, "D222: while Enter is held for an instant fix, only instant fixes are written (an AI write far back had held Enter past its budget in CKEditor)");
     public static readonly Tunable EnterHoldForLastWordOnly = Define("Enter.HoldForLastWordOnly", 1, 0, 1, "D224: a held Enter waits only for the instant fix of the last word, not for one further back (CKEditor: Enter held 1.6 s for a fix 45 characters back)");

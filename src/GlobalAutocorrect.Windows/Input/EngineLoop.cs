@@ -106,9 +106,14 @@ public sealed class EngineLoop : IDisposable
         // D156 (stress: "provided.Dear": the instant fix for the line's last word was placed after Enter, across the new
         // paragraph, and the line break was lost): in any field, Enter waits briefly for the word just finished.
         bool instant = Core.Learning.Tunables.EnterInstantHoldMs.Int > 0 && (e.InstantFixPendingAtEnd || e.WordAtEndWouldBeFixed());
-        EnterGate.Armed = Core.Learning.Tunables.EnterHold.On && !e.Paused && e.Target is not null && (chat || instant);   // D155: a switch in the brain
-        EnterGate.HoldMs = chat ? EnterGate.MaxHoldMs : Core.Learning.Tunables.EnterInstantHoldMs.Int;
-        if (EnterGate.TakeStarted()) { _chatHold = chat; e.FinishWordForEnter(); if (chat) e.CheckLineNow(); }
+        // D254 (user: "when I start a new line quickly ... that somehow trips you up"): in any field, Enter on a line with a
+        // likely typo waits for the line's AI fixes, as a chat box's does, so they land before the line break.
+        bool line = !chat && Core.Learning.Tunables.EnterLineHoldMs.Int > 0 && e.LineHasLikelyTypo();
+        EnterGate.Armed = Core.Learning.Tunables.EnterHold.On && !e.Paused && e.Target is not null && (chat || instant || line);   // D155: a switch in the brain
+        EnterGate.HoldMs = chat ? EnterGate.MaxHoldMs
+            : line ? Math.Max(Core.Learning.Tunables.EnterLineHoldMs.Int, Core.Learning.Tunables.EnterInstantHoldMs.Int)
+            : Core.Learning.Tunables.EnterInstantHoldMs.Int;
+        if (EnterGate.TakeStarted()) { _chatHold = chat || line; e.FinishWordForEnter(); if (_chatHold) e.CheckLineNow(); }
         if (EnterGate.Holding && e.InstantFixPendingAtEnd) EnterGate.KeepHolding();   // D157: never let go mid-fix; D224: of the last word
         if (EnterGate.Holding && !(_chatHold ? e.LineFixesPending : e.InstantFixPendingAtEnd)) EnterGate.Release(_chatHold ? "fixes in" : "instant fix in");
     }

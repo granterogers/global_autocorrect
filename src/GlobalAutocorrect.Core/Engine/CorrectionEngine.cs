@@ -733,6 +733,65 @@ public sealed class CorrectionEngine
         }
     }
 
+    /// <summary>
+    /// D254, user: "when I start a new line quickly ... that somehow trips you up" (an Intercom email: nothing on any line
+    /// fixed, each line ended with Enter straight away). Does the line being typed hold a word the AI would likely fix: a
+    /// word that isn't in the dictionary, the personal words or the word list (never a name mid-sentence, a number, a
+    /// link, code or a mention), in English? Then Enter waits for the line's AI pass (<c>Enter.LineHoldMs</c>), so its
+    /// fixes land on their own line, not behind a line break where some programs can't write them. Worked out once per key.
+    /// </summary>
+    public bool LineHasLikelyTypo()
+    {
+        if (Paused || Target is null || _ai is null || !_o.AiEnabled) return false;
+        string typed = Session.Typed;
+        if (ReferenceEquals(typed, _typoAsked)) return _typoLine;   // the same text: Typed is the same string until it changes
+        _typoAsked = typed;
+        // D238's lesson: nothing that grows with the text at every key. The line's finished words are looked at once each
+        // (from where the last look stopped); at each key only the word being typed is.
+        int from = typed.LastIndexOf('\n') + 1;
+        if (from != _typoFrom || _typoGeneration != Session.Generation || typed.Length < _typoScanned)
+        {
+            (_typoFrom, _typoScanned, _typoFound, _typoSentenceStart, _typoGeneration) = (from, from, false, true, Session.Generation);
+        }
+        int cut = typed.Length;
+        while (cut > _typoScanned && !char.IsWhiteSpace(typed[cut - 1])) cut--;
+        if (cut > _typoScanned)
+        {
+            if (!_typoFound) _typoFound = LikelyTypoIn(typed, _typoScanned, cut, ref _typoSentenceStart);
+            else _ = LikelyTypoIn(typed, _typoScanned, cut, ref _typoSentenceStart);
+            _typoScanned = cut;
+        }
+        bool start = _typoSentenceStart;
+        bool found = _typoFound || LikelyTypoIn(typed, cut, typed.Length, ref start, suggester: false);
+        return _typoLine = found && ParagraphLanguage() is null;   // English lines only (another language's words aren't typos)
+    }
+
+    /// <summary>D254: a word in <paramref name="typed"/>[<paramref name="from"/>..<paramref name="to"/>] the AI would likely fix.</summary>
+    private bool LikelyTypoIn(string typed, int from, int to, ref bool sentenceStart, bool suggester = true)
+    {
+        if (to <= from) return false;
+        bool found = false;
+        foreach (var t in Text.Tokeniser.Tokenise(typed[from..to]))
+        {
+            if (!t.IsWord) { if (t.Text.IndexOfAny(['.', '!', '?']) >= 0) sentenceStart = true; continue; }
+            bool start = sentenceStart;
+            sentenceStart = false;
+            if (found) continue;
+            string w = t.Text;
+            if (t.IsProtected || w.Length < 2 || !w.All(char.IsLetter)) continue;
+            if (!start && char.IsUpper(w[0])) continue;   // a name
+            if (_d.Speller.IsValid(w) || _d.IsPersonalWord(w) || Learning.WordLists.Known.Contains(w)) continue;
+            if (suggester && _d.Suggester.Lookup(w.ToLowerInvariant(), 1) is [{ Distance: 0 }]) continue;
+            found = true;
+        }
+        return found;
+    }
+
+    private string? _typoAsked;
+    private int _typoFrom = -1, _typoScanned;
+    private long _typoGeneration = -1;
+    private bool _typoFound, _typoSentenceStart = true, _typoLine;
+
     public bool LineFixesPending => !Paused && Target is not null && ((_ai is not null && _o.AiEnabled && (_ai.InFlight || _ai.RetryPending)) || _gate.Count > 0);
 
     // D154: just after Enter, one look at the field: empty means it sent the message (a chat box).
