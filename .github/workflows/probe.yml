@@ -1,0 +1,53 @@
+# D253: a user's report, rebuilt as made-up text of the same shape in data/eval/<set>.jsonl (never the user's own text,
+# 8.6), run through the whole pipeline with the app's real model on GitHub's CPU, with every request, the model's answer
+# and each rule's verdict printed. To see why something the user typed wasn't fixed. Never on the user's PC.
+name: Probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: 'Set in data/eval (without .jsonl)'
+        required: true
+        default: 'reports'
+      ids:
+        description: 'Ids to trace, comma separated'
+        required: true
+      langs:
+        description: 'Languages added, comma separated (empty: English only)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.403' # PLAN.md "Pinned versions" (2.4.c)
+      - name: Model cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\GlobalAutocorrect\cache
+          key: models-${{ hashFiles('scripts/manifest.json') }}
+      - name: Download the model and llama.cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: pwsh scripts/setup.ps1
+      - name: Probe
+        env:
+          SET: ${{ inputs.set }}
+          IDS: ${{ inputs.ids }}
+          LANGS: ${{ inputs.langs }}
+        run: |
+          $extra = @(); if ($env:LANGS) { $extra = @('--langs', $env:LANGS) }
+          dotnet run --project tools/GlobalAutocorrect.Eval -c Release -- run --set $env:SET --trace $env:IDS --out artifacts --timeout 600 @extra | Tee-Object probe.txt
+          '```' >> $env:GITHUB_STEP_SUMMARY; Get-Content probe.txt >> $env:GITHUB_STEP_SUMMARY; '```' >> $env:GITHUB_STEP_SUMMARY

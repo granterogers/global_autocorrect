@@ -1,0 +1,4 @@
+{"id": "u001", "clean": "Hi Sarah, Tom,\n\nDid you get a chance to review my last email?\n\nThanks for any updates.\n\nBest wishes,", "noisy": "HI Sarah, Tom,\n\nDid yo uget a chance to review my last email?\n\nThas for and updates.\n\nBest Wiehs,s", "level": "Report", "ops": [], "keep": ["Sarah", "Tom"]}
+{"id": "u002", "clean": "Did you get a chance to review my last email?", "noisy": "Did yo uget a chance to review my last email?", "level": "Report", "ops": [], "keep": []}
+{"id": "u003", "clean": "Thanks for any updates.", "noisy": "Thas for and updates.", "level": "Report", "ops": [], "keep": []}
+{"id": "u004", "clean": "Best wishes,", "noisy": "Best Wiehs,", "level": "Report", "ops": [], "keep": []}
