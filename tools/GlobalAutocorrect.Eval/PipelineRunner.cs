@@ -19,6 +19,14 @@ internal sealed class RecordingLlm(ILlmClient inner, List<double> latencies, Act
         return Last;
     }
 
+    // D251: a language's own prompt (Spanish, or a pack's) reaches the model, as in the app; without this the
+    // interface's fallback sent every language with the English prompt.
+    public Task<LlmResult> CleanAsync(string text, string language, CancellationToken cancellationToken)
+    {
+        Last = Record(text, inner.CleanAsync(text, language, cancellationToken));
+        return Last;
+    }
+
     private async Task<LlmResult> Record(string text, Task<LlmResult> t)
     {
         var r = await t.ConfigureAwait(false);
@@ -53,6 +61,11 @@ internal sealed record ItemResult(EvalItem Item, string Output, MessageScore Sco
 /// </summary>
 internal sealed class PipelineRunner(ISpellChecker speller, ISuggester suggester, ILlmClient llm, EngineOptions options, int seed = 20261029, Func<string, string, long>? pairCount = null, Func<string, long>? wordCount = null)
 {
+    /// <summary>D251: Spanish (shipped) and the language packs scored, each corrected as itself, as when a user adds it.</summary>
+    public ISpellChecker? SpanishSpeller { get; init; }
+    public ISuggester? SpanishSuggester { get; init; }
+    public IReadOnlyList<LanguagePack> Languages { get; init; } = [];
+
     /// <summary>Real model round-trip times for every request made (6.3.d).</summary>
     public List<double> Latencies { get; } = [];
 
@@ -98,7 +111,8 @@ internal sealed class PipelineRunner(ISpellChecker speller, ISuggester suggester
         };
         var personal = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var counters = new Counters();
-        var engine = new CorrectionEngine(options, new EngineDeps(clock, ed, speller, suggester, rec, personal.Contains, personal.Add, counters, PairCount: pairCount, WordCount: wordCount));
+        var engine = new CorrectionEngine(options, new EngineDeps(clock, ed, speller, suggester, rec, personal.Contains, personal.Add, counters, PairCount: pairCount, WordCount: wordCount,
+            SpanishSpeller: SpanishSpeller, SpanishSuggester: SpanishSuggester, Languages: Languages));
         engine.SetTarget(ed);
 
         foreach (char c in item.Noisy)

@@ -108,4 +108,20 @@ public sealed class EvalDataTests
         Assert.Equal(460, union.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(union.Count, union.Distinct(StringComparer.Ordinal).Count());
     }
+
+    /// <summary>D251: the other languages' set: made up, one language each, every message with a typo, ids unique.</summary>
+    [Fact]
+    public void R1_9_D251_TheLanguagesSetIsWellFormed()
+    {
+        var lines = EvalDataFiles.ReadJsonLines("languages.jsonl");
+        Assert.True(lines.Count >= 100, $"only {lines.Count} messages");
+        var ids = lines.Select(l => l.Str("id")).ToList();
+        Assert.Equal(ids.Count, ids.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(lines, l =>
+        {
+            Assert.NotNull(GlobalAutocorrect.Core.Text.LanguageCatalogue.Find(l.Str("lang")));
+            Assert.NotEqual(l.Str("clean"), l.Str("noisy"));
+        });
+        Assert.True(lines.Select(l => l.Str("lang")).Distinct().Count() >= 5);
+    }
 }

@@ -1,0 +1,71 @@
+# D251, user (traffic-light report): the other languages had no score. "If you want to do the testing on the other
+# languages on GitHub, as long as it doesn't impact the performance of the application or my computer, then go ahead."
+# On GitHub only, never on the user's PC: the app's real model (on the CPU: same answers, slower) through the whole
+# correction pipeline on data/eval/languages.jsonl (made-up everyday messages in Spanish, French, German, Italian and
+# Portuguese, with typos added by scripts/languages-eval-data.py), each language corrected as a user who added it gets
+# it: Spanish from the shipped dictionary, the others from their downloaded packs. Then a slice of the English tuning
+# set with all of those languages added, to show adding languages doesn't make English worse. Reported, not gated.
+name: Languages eval
+
+on:
+  schedule:
+    - cron: '40 3 * * 6'   # Saturdays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: languages-eval
+  cancel-in-progress: true
+
+jobs:
+  languages:
+    runs-on: windows-latest
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.403' # PLAN.md "Pinned versions" (2.4.c)
+
+      - name: Model cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\GlobalAutocorrect\cache
+          key: models-${{ hashFiles('scripts/manifest.json') }}
+
+      - name: Download the model and llama.cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: pwsh scripts/setup.ps1
+
+      - name: Build the evaluation
+        run: dotnet build tools/GlobalAutocorrect.Eval -c Release
+
+      - name: Other languages, real model
+        run: |
+          dotnet run --project tools/GlobalAutocorrect.Eval -c Release --no-build -- run --set languages --langs es,fr,de,it,pt-BR --out artifacts --timeout 600
+          $code = $LASTEXITCODE
+          "## Languages (D251)" >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path artifacts/eval-report-languages.md) { Get-Content artifacts/eval-report-languages.md >> $env:GITHUB_STEP_SUMMARY }
+          if (Test-Path artifacts/stupid-languages.md) { Get-Content artifacts/stupid-languages.md -TotalCount 80 >> $env:GITHUB_STEP_SUMMARY }
+          exit $code
+
+      - name: English with those languages added
+        if: always()
+        run: |
+          dotnet run --project tools/GlobalAutocorrect.Eval -c Release --no-build -- run --set tuning --n 60 --langs es,fr,de,it,pt-BR --out artifacts/with-languages --timeout 600
+          "## English tuning slice with five languages added (D251)" >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path artifacts/with-languages/eval-report-tuning.md) { Get-Content artifacts/with-languages/eval-report-tuning.md -TotalCount 25 >> $env:GITHUB_STEP_SUMMARY }
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: languages-eval
+          path: artifacts/

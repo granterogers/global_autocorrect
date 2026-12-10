@@ -29,7 +29,7 @@ internal static class RunCommand
         var items = File.ReadLines(Path.Combine(repo, "data", "eval", set + ".jsonl")).Where(l => l.Trim().Length > 0)
             .Select(l => JsonDocument.Parse(l).RootElement)
             .Select(e => new EvalItem(e.GetProperty("id").GetString()!, e.GetProperty("clean").GetString()!, e.GetProperty("noisy").GetString()!,
-                e.TryGetProperty("level", out var lv) ? lv.GetString()! : "?",
+                e.TryGetProperty("level", out var lv) ? lv.GetString()! : e.TryGetProperty("lang", out var lg) ? lg.GetString()! : "?",   // D251: by language
                 e.TryGetProperty("ops", out var ops) ? ops.EnumerateArray().Select(x => x.GetString()!).ToArray() : [])
                 { Keep = e.TryGetProperty("keep", out var keep) ? keep.EnumerateArray().Select(x => x.GetString()!).ToArray() : [] })
             .ToList();
@@ -61,13 +61,37 @@ internal static class RunCommand
         var prompt = o.ContainsKey("prompt") ? PromptTemplate.LoadOrDefault(o["prompt"]) : brain?.Prompt?.ToTemplate() ?? PromptTemplate.Default;
         // D132: --timeout seconds per request (the real-use run on GitHub has no GPU, so the first request takes minutes).
         using var client = new LlamaServerClient(host.BaseAddress!, prompt, timeout: o.TryGetValue("timeout", out var ts) ? TimeSpan.FromSeconds(int.Parse(ts)) : null, apiKey: host.ApiKey);
+        client.SpanishPrompt = brain?.PromptSpanish?.ToTemplate() ?? PromptTemplate.Spanish;   // D220, as the app does
         await client.CleanAsync("warm up teh cache", CancellationToken.None);
 
         var options = EvalOptions(o, brain);
         var ngram = NgramModel.FromAssets(Path.Combine(repo, "assets"));
-        var runner = new PipelineRunner(HunspellSpellChecker.FromAssets(Path.Combine(repo, "assets")),
+        var english = HunspellSpellChecker.FromAssets(Path.Combine(repo, "assets"));
+        // D251: --langs es,fr,de scores those languages as a user who added them gets them: Spanish from the shipped
+        // assets, every other one from its pack (downloaded from the language release, checked, kept in the cache).
+        var langs = o.TryGetValue("langs", out var lc) ? lc.Split(',', StringSplitOptions.RemoveEmptyEntries) : [];
+        var packs = new List<GlobalAutocorrect.Core.Text.LanguagePack>();
+        if (langs.Any(c => c != "es"))
+        {
+            using var http = new HttpClient();
+            var store = new GlobalAutocorrect.Core.Text.LanguagePacks(Path.Combine(cache, "languages"), (u, ct) => http.GetByteArrayAsync(u, ct));
+            foreach (var code in langs.Where(c => c != "es"))
+            {
+                await store.InstallAsync(code, CancellationToken.None);
+                packs.Add(store.Load(code, english, Console.WriteLine) ?? throw new InvalidOperationException($"pack {code} did not load"));
+                Console.WriteLine($"language pack {code} loaded");
+            }
+        }
+        bool es = langs.Contains("es");
+        var runner = new PipelineRunner(english,
             SymSpellSuggester.FromAssets(Path.Combine(repo, "assets")), client, options,
-            pairCount: ngram.PairCount, wordCount: ngram.CountOf) { TraceIds = trace, Quirks = o.TryGetValue("realistic", out var rq) ? (rq == "true" ? ["all"] : rq.Split(",").ToHashSet()) : [] };
+            pairCount: ngram.PairCount, wordCount: ngram.CountOf)
+        {
+            TraceIds = trace, Quirks = o.TryGetValue("realistic", out var rq) ? (rq == "true" ? ["all"] : rq.Split(",").ToHashSet()) : [],
+            SpanishSpeller = es ? HunspellSpellChecker.SpanishFromAssets(Path.Combine(repo, "assets")) : null,
+            SpanishSuggester = es ? SymSpellSuggester.SpanishFromAssets(Path.Combine(repo, "assets")) : null,
+            Languages = packs,
+        };
 
         var results = new List<ItemResult>();
         foreach (var item in items)
