@@ -8,6 +8,7 @@ using Xunit;
 namespace GlobalAutocorrect.Core.Tests.Updates;
 
 /// <summary>D58: the update check against GitHub releases, with the HTTP layer faked.</summary>
+[Collection("Alone")]   // R13_3 times a timeout
 public sealed class UpdateTests : IDisposable
 {
     private const string Base = "https://github.com/granterogers/global_autocorrect/releases/download/";
