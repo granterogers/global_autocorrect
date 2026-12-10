@@ -461,6 +461,21 @@ public sealed class AppHost : IAsyncDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>
+    /// D249 (the lag test on a busy PC: one key 207 ms late, a 206 ms collection in the app's log): a collection holds the
+    /// hook thread, and the thread doing it ran at normal priority, sharing the CPU with whatever kept the PC busy. The
+    /// app's threads go ahead of normal-priority work; it uses about 2% of a core, so nothing else waits on it.
+    /// </summary>
+    private static void UsePriority()
+    {
+        try
+        {
+            System.Diagnostics.Process.GetCurrentProcess().PriorityClass = Tunables.PerfAboveNormalPriority.On
+                ? System.Diagnostics.ProcessPriorityClass.AboveNormal : System.Diagnostics.ProcessPriorityClass.Normal;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+    }
+
     private void UseBrain(BrainFile b)
     {
         // D103: only what other PCs learnt: this PC's own lessons are already in its local counts.
@@ -469,6 +484,7 @@ public sealed class AppHost : IAsyncDisposable
         _tuning = b.Tuning;
         Tunables.Apply(b.Tuning);   // D155: read where they're used, so they take effect at once
         WordLists.Apply(b.Words);   // D175: the word lists, the same way
+        UsePriority();   // D249
         _brainPrompt = b.Prompt?.ToTemplate();   // D111
         _brainPromptEs = b.PromptSpanish?.ToTemplate();   // D220
         _reportUrl = b.ReportUrl;   // D236

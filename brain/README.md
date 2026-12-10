@@ -38,6 +38,7 @@ Switches are 1 (on) or 0 (off).
 | `Place.KeyWins` | 0 | 0–1 | D225: a key pressed while a fix on an earlier line is being placed sends the caret back with the fix untouched (it waits for the next pause): keys aren't held for the whole placement. D228: off until tuned (E2E: the fixes it put off all landed once typing stopped, and the idle CPU budget failed in five editors) |
 | `Toast.Pause` | 1 | 0–1 | D227: the pause shortcut shows a pop-up above the tray saying correction is paused (or on) and which keys undo it (0 = off) |
 | `Toast.PauseMs` | 2500 | 800–10,000 | D227: how long the pause pop-up stays before it fades |
+| `Perf.AboveNormalPriority` | 1 | 0–1 | D249: the app runs at above-normal priority, so a collection that holds the keyboard hook isn't slowed by other programs on a busy PC (read at start) |
 | `Perf.LagMs` | 150 | 30–2000 | D225: a key held or delayed this long by the app is written to the diagnostics log as lag (numbers and program only), so the user's felt lag can be traced |
 | `Place.StrayCopyRepair` | 1 | 0–1 | D151: take out a fix typed beside the word (0 = off) |
 | `Hold.MaxMs` | 3000 | 500–10,000 | D122: the longest the user's keys are held during a write |

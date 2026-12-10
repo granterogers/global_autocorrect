@@ -125,6 +125,11 @@ public sealed class RealTypingTests
         /// <summary>D229: false where the field read ends above more text (the email page's signature).</summary>
         public bool EndIsField { get; init; } = true;
         public volatile int Line, At;   // where the typist is, for a stuck run's report
+        /// <summary>D249: what the typist did, in order, with the field's end around it (the script's synthetic text only).</summary>
+        public List<string> Log { get; } = [];
+        public void Note(string what, string? field = null) =>
+            Log.Add($"{DateTime.UtcNow:HH:mm:ss.fff} line {Line + 1} at {At}: {what}" + (field is null ? "" : $" | field ends [{Tail(field)}]"));
+        public static string Tail(string s) => (s.Length > 70 ? s[^70..] : s).Replace("\n", "/");
     }
 
     /// <summary>The phrases the typist repeats, learned as the app learns them: each message's words, twice a day on two days.</summary>
@@ -429,6 +434,8 @@ public sealed class RealTypingTests
         // still says what to fix next.
         if (score.MissedWords.Count > 0)
             File.AppendAllText(Path.Combine(Desk.Repo, "artifacts", "realtyping", "missed.md"), $"- {run}: {string.Join("; ", score.MissedWords)}\n");
+        if (Human && eyes.Log.Count > 0)   // D249
+            File.WriteAllLines(Path.Combine(Desk.Repo, "artifacts", "realtyping", $"{run}-typist.log"), eyes.Log);
         if (Human)
         {
             // D219: what the typist did with the suggestions, and the longest any of their keys waited behind the app.
@@ -736,6 +743,7 @@ public sealed class RealTypingTests
         {
             Tap(0x1B, rnd);   // Escape: not what they want; the suggestion must go and nothing else change
             eyes.Escaped++;
+            eyes.Note("Escaped");
             return next;
         }
 
@@ -749,7 +757,7 @@ public sealed class RealTypingTests
         // put it, at the caret. Left in and typed on (it was before), it read as the app's own damage: "Cinema on Saturday
         // film starts at 7.45pm tickets turday: film starts ...", in every stress run since 7 Dec.
         string? got = Inserted(before, after) ?? InsertedAtCaret(before, after, noisy.Substring(start, typed));
-        if (got is null) { eyes.Unclear++; return next; }   // can't tell what Tab typed: go on as typed
+        if (got is null) { eyes.Unclear++; eyes.Note($"Tab unclear: before [{Eyes.Tail(before)}]", after); return next; }   // can't tell what Tab typed: go on as typed
         if (got.Length == 0)                                 // Tab took nothing (the suggestion went as it was pressed)
         {
             var seen = Screen.Overlays(eyes.AppPid);
@@ -764,11 +772,13 @@ public sealed class RealTypingTests
         {
             for (int k = 0; k < words.Length + 1; k++) Tap(0x08, rnd);   // not what they meant: taken back
             eyes.TakenBack++;
+            eyes.Note($"Tab taken back [{words}]", after);
             Thread.Sleep(rnd.Next(300, 900));   // a moment to see it gone before typing on
             return next;
         }
         eyes.Kept++;
         if (markNext) eyes.MarksAfter++;
+        eyes.Note($"Tab kept [{words}]{(markNext ? " mark next" : "")}", after);
         return to;
     }
 
@@ -806,6 +816,7 @@ public sealed class RealTypingTests
             if (endIsField) CtrlEnd(rnd);
             else for (int i = 0; i < k; i++) Tap(0x27, rnd);
             eyes.LookedBack++;
+            eyes.Note("LookedBack");
         }
         else if (roll == 1 && wi < c.Length && c[wi] == word && word.All(char.IsLetter))
         {
@@ -813,6 +824,7 @@ public sealed class RealTypingTests
             Thread.Sleep(rnd.Next(150, 400));
             Desk.Type(word + " ", rnd.Next(60, 110));
             eyes.Retyped++;
+            eyes.Note("Retyped");
         }
         else if (roll == 2 && spaceAt >= 10 && endIsField)
         {
@@ -823,6 +835,7 @@ public sealed class RealTypingTests
             Thread.Sleep(trips.Next(300, 900));
             CtrlEnd(rnd);
             eyes.Clicked++;
+            eyes.Note("Clicked");
         }
         else if (roll == 3 && spaceAt >= 6 && endIsField)
         {
@@ -832,6 +845,7 @@ public sealed class RealTypingTests
             Thread.Sleep(trips.Next(300, 700));
             string undone = Steady(read);
             eyes.Undid++;
+            eyes.Note("Undid");
             if (undone == before) return spaceAt;
             Press(0x11, up: false); Tap(0x59, rnd); Press(0x11, up: true);   // Ctrl+Y
             Thread.Sleep(trips.Next(300, 600));
@@ -875,6 +889,7 @@ public sealed class RealTypingTests
             }
             Thread.Sleep(rnd.Next(150, 400));
             eyes.Pasted++;
+            eyes.Note("Pasted");
             return next;
         }
         else if (roll == 5 && firstLine)
@@ -886,6 +901,7 @@ public sealed class RealTypingTests
             string again = seen.EndsWith(' ') ? seen : seen + " ";
             Desk.Type(again, rnd.Next(55, 100));
             eyes.Reselected++;
+            eyes.Note("Reselected");
             Thread.Sleep(rnd.Next(200, 500));
         }
         else if (roll == 6 && wi < c.Length && c[wi] == word && word.All(char.IsLetter) && word.Length >= 2)
@@ -898,6 +914,7 @@ public sealed class RealTypingTests
             Thread.Sleep(trips.Next(250, 700));
             Desk.Type(word + " ", rnd.Next(60, 110));
             eyes.SelectRetyped++;
+            eyes.Note("SelectRetyped");
         }
         else if (roll == 7 && spaceAt >= 10 && endIsField)
         {
@@ -908,6 +925,7 @@ public sealed class RealTypingTests
             Thread.Sleep(trips.Next(300, 900));
             CtrlEnd(rnd);
             eyes.DoubleClicked++;
+            eyes.Note("DoubleClicked");
         }
         return spaceAt;
     }

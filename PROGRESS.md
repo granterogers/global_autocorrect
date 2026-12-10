@@ -299,3 +299,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D246 (8.6, 11.3):** Refused AI edits logged as reason codes and counts (never text); every E2E run lists its missed words in missed.md. 2 tests.
 - **D247 (4.3):** "Cheesr," no longer becomes "Cheese," (brain fix) and "vBest," becomes "Best," (a neighbouring key before a capital is a slip, not code; brain switch Instant.StrayBeforeCapital). 11 tests.
 - **D248 (4.5.c):** A slip in a two-letter non-word now takes the model's common English word ("uy" → "my"), the stress runs' steady miss. Brain switch Rules.ShortCommonWordSlip. 1 test.
+- **D249 (10.2, 11.3):** The app runs at above-normal priority, so a collection on a busy PC isn't slowed by other programs (a 207 ms key in the lag test); the test typist logs what it did, to find the source of a chat duplication.
