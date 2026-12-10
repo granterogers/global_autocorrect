@@ -147,6 +147,14 @@ public sealed class EngineLoop : IDisposable
                 break;
 
             case RawKind.AcceptSuggestion:
+                // D250 (chat stress run: "viernes ." after a completion, "." and Enter): the completion is typed, and the field
+                // waited on, before the next StepEnterGate; a mark and Enter typed meanwhile found Enter not armed, Enter went
+                // first, and the space's takeback was dropped across the line. Enter is armed from the Tab on.
+                if (Core.Learning.Tunables.EnterHold.On && Core.Learning.Tunables.EnterInstantHoldMs.Int > 0 && Core.Learning.Tunables.SuggestMarkTakesSpace.On && !_engine.Paused)
+                {
+                    if (!EnterGate.Armed) EnterGate.HoldMs = Core.Learning.Tunables.EnterInstantHoldMs.Int;
+                    EnterGate.Armed = true;
+                }
                 SuggestionAccepted?.Invoke();
                 break;
         }
