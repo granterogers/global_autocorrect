@@ -85,6 +85,12 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
     /// <summary>D76: the field didn't match the typed record when the AI was asked (kinds of character, never text).</summary>
     public event Action<string>? Mismatch;
 
+    /// <summary>
+    /// D246: the model's edits that were not written and why: rule reason codes, "other-language" (D116) and counts, never
+    /// text (8.6). A stress run's miss in three editors, fixed in every replay, left no trace in the log.
+    /// </summary>
+    public event Action<string>? Refused;
+
     /// <summary>D49: true for a word that is obviously not a word (no dictionary, personal dictionary or UK word list).</summary>
     public Func<string, bool>? IsObviousNonWord { get; init; }
 
@@ -325,14 +331,22 @@ public sealed class AiTrigger(EngineOptions options, IClock clock, ILlmClient ll
         counters.Rejected(verdicts.Verdicts.Count(v => !v.Accepted));
         var writes = new List<PendingWrite>();
         int staleFrom = _pendingStaleFrom;
+        int otherLanguage = 0;
         foreach (var e in verdicts.Accepted)
         {
-            if (!EditInRequestLanguage(p, e)) continue;   // D116: a sentence in another language
+            if (!EditInRequestLanguage(p, e)) { otherLanguage++; continue; }   // D116: a sentence in another language
             if (e.End > staleFrom || e.Start >= staleFrom) { rerun = true; continue; }   // D229: moved since: asked again
             int s = p.ContextStartInTyped + _pendingShift + e.Start, en = p.ContextStartInTyped + _pendingShift + e.End;
             if (s < 0) continue;   // D5: outside what the user typed this session
             writes.Add(new PendingWrite(Layer.Ai, p.Generation, s, en, p.Context[e.Start..e.End], KeepTypedCapital(p.Context, e), clock.NowMs, p.KeySeq, e.OriginalWords)
             { KeyAtMs = p.KeyAtMs, Before = e.Start == e.End ? p.Context[Math.Max(0, e.Start - 3)..e.Start] : null });   // D169
+        }
+        if (Refused is not null && (verdicts.WholeRejection != RejectReason.None || otherLanguage > 0 || verdicts.Verdicts.Any(v => !v.Accepted)))   // D246
+        {
+            var why = verdicts.Verdicts.Where(v => !v.Accepted).GroupBy(v => v.Reason).Select(g => $"{g.Key}={g.Count()}").ToList();
+            if (verdicts.WholeRejection != RejectReason.None) why.Insert(0, $"whole:{verdicts.WholeRejection}");
+            if (otherLanguage > 0) why.Add($"other-language={otherLanguage}");
+            Refused($"lang={p.Language} edits={verdicts.Verdicts.Count} {string.Join(" ", why)}");
         }
         // D193 (user report, Intercom: "Best Wihes," would become "Best wishes,"): a spelling fix keeps the capital the user
         // typed. The model writes sign-offs its own way ("Best wishes,"), and a capital the user chose is their style, not a

@@ -173,6 +173,9 @@ public sealed class CorrectionEngine
     /// <summary>D74: the field didn't match the typed record before a write (codes and lengths only).</summary>
     public event Action<string>? Mismatch;
 
+    /// <summary>D246: the AI's edits that were not written and why (reason codes and counts, never text).</summary>
+    public event Action<string>? AiRefused;
+
     public CorrectionEngine(EngineOptions options, EngineDeps deps)
     {
         _o = options.Validate();
@@ -206,6 +209,7 @@ public sealed class CorrectionEngine
         _gate = new WriteGate(_o, deps.Clock, deps.Keys, Session, deps.Counters);
         if (_ai is not null) _ai.Extended += _gate.Shift;   // D43
         if (_ai is not null) _ai.Mismatch += d => Mismatch?.Invoke(d);   // D76
+        if (_ai is not null) _ai.Refused += d => AiRefused?.Invoke(d);   // D246
         _gate.Written += (notice, w, typedAfter) =>
         {
             if (w.Layer != Layer.Undo) _undo.Record(notice, w, typedAfter, Session.Generation, _d.Clock.NowMs);

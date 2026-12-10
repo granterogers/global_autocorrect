@@ -306,6 +306,7 @@ jobs:
           # D242: how long keys took to show, with and without the app, on a quiet and a busy PC.
           if (Test-Path artifacts/realtyping/invisible.md) { "`n### Time from key to screen (D242)`n" + (Get-Content artifacts/realtyping/invisible.md -Raw) | Add-Content $env:GITHUB_STEP_SUMMARY }
           if (Test-Path artifacts/realtyping/human.md) { "`n### Typed as a person (D219)`n" + (Get-Content artifacts/realtyping/human.md -Raw) | Add-Content $env:GITHUB_STEP_SUMMARY }
+          if (Test-Path artifacts/realtyping/missed.md) { "`n### Missed words (D246)`n" + (Get-Content artifacts/realtyping/missed.md -Raw) | Add-Content $env:GITHUB_STEP_SUMMARY }
           if ($code -ne 0) { throw "E2E tests failed (exit code $code)" }
 
       - name: Stop screen recorder

@@ -550,6 +550,11 @@ public sealed class AppHost : IAsyncDisposable
         {
             if (Interlocked.Increment(ref _dropLines) <= 500) Diagnose($"dropped: app={Target?.LastSnapshot?.ProcessName ?? "?"} {layer} {reason}");
         };
+        // D246: the model's edits refused, and why (reason codes and counts, never text), in the same 500 lines.
+        engine.AiRefused += d =>
+        {
+            if (Interlocked.Increment(ref _dropLines) <= 500) Diagnose($"refused: app={Target?.LastSnapshot?.ProcessName ?? "?"} {d}");
+        };
         // Screen tests only (GA_E2E=1, synthetic text): each write as code points, so a CI failure shows what was written.
         // Never in normal use (8.6).
         if (Environment.GetEnvironmentVariable("GA_E2E") == "1")

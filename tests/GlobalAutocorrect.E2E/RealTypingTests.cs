@@ -425,6 +425,10 @@ public sealed class RealTypingTests
         lock (watch.Windows) windows = string.Join(", ", watch.Windows);
         Report(run, score, desyncs, verifyFails, idleCpu, typingCpu, watch.PeakPrivateMb, watch.FocusTaken, windows);
         SaveDiagnostics(app, run);   // D221
+        // D246: each miss, passed or not (the synthetic script's words, never a user's text), so a run within its miss budget
+        // still says what to fix next.
+        if (score.MissedWords.Count > 0)
+            File.AppendAllText(Path.Combine(Desk.Repo, "artifacts", "realtyping", "missed.md"), $"- {run}: {string.Join("; ", score.MissedWords)}\n");
         if (Human)
         {
             // D219: what the typist did with the suggestions, and the longest any of their keys waited behind the app.
