@@ -59,6 +59,12 @@ ed.addEventListener('input', () => {
 });
 // What the user wrote: the box's text without Smart Compose's grey words.
 window.ghostWords = true;
-window.getText = () => { const c = ed.cloneNode(true); c.querySelectorAll('.sc').forEach(x => x.remove()); return c.innerText.replace(/\n$/, ''); };
+// (innerText on the live box: a detached copy has no layout, so it lost the line breaks; grey words hidden for the read.)
+window.getText = () => {
+  const g = ghost(); if (g) g.style.display = 'none';
+  const t = ed.innerText.replace(/\n$/, '');
+  if (g) g.style.display = '';
+  return t;
+};
 ed.focus();
 </script></body></html>
