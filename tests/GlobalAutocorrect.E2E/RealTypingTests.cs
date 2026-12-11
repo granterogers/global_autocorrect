@@ -308,7 +308,7 @@ public sealed class RealTypingTests
     {
         get
         {
-            string[] all = ["notepad", "wpf", "winforms", "textarea", "contenteditable", "prosemirror", "lexical", "ckeditor", "quill", "tinymce", "slate", "intercom", "tiptap", "email", "chat", "teams"];   // D126: "teams": CKEditor in WebView2, as new Teams   // D113: Intercom and Claude/ChatGPT stand-ins; D122: Intercom email, signature below
+            string[] all = ["notepad", "wpf", "winforms", "textarea", "contenteditable", "prosemirror", "lexical", "ckeditor", "quill", "tinymce", "slate", "intercom", "tiptap", "email", "chat", "teams", "gmail"];   // D256: "gmail": Gmail's compose box with Smart Compose's grey words   // D126: "teams": CKEditor in WebView2, as new Teams   // D113: Intercom and Claude/ChatGPT stand-ins; D122: Intercom email, signature below
             var only = Environment.GetEnvironmentVariable("GA_RT_EDITORS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             int repeat = int.TryParse(Environment.GetEnvironmentVariable("GA_RT_REPEAT"), out int r) && r > 1 ? r : 1;
             var data = new TheoryData<string>();
@@ -486,6 +486,7 @@ public sealed class RealTypingTests
     internal const string ShownText = """
         () => {
           if (window.sent) return window.getText();   // D113: chat: the messages sent, then the box
+          if (window.ghostWords) return window.getText();   // D256: Gmail: the text without Smart Compose's grey words
           if (document.querySelector('#ed_ifr')) return window.getText();   // TinyMCE first: it hides an empty textarea
           const t = document.querySelector('textarea'); if (t) return t.value;
           const e = document.querySelector('.ProseMirror, .ck-editor__editable, .ql-editor, [data-slate-editor], [contenteditable=true]');

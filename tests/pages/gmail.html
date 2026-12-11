@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><title>GA test: gmail</title>
+<!-- D256 (user's screenshot: Gmail's reply box, "woudl" left as typed). A stand-in for Gmail's compose box: a plain
+     contenteditable div (role textbox, a <div> per line as Gmail makes them, the browser's own spell check on) with Smart
+     Compose: after a pause at a space at the end of the text, grey words appear after the caret, in the field itself, as
+     Gmail puts them; any key takes them away first, and Tab (when the page gets it) takes them in. Made-up text only. -->
+<style>
+body{font:14px Arial,sans-serif;margin:24px}
+#ed{display:block;width:720px;min-height:200px;padding:8px;border:1px solid #ccc;outline:none}
+.sc{color:#9aa0a6}
+</style></head>
+<body>
+<div id="ed" contenteditable="true" role="textbox" aria-label="Message Body" aria-multiline="true" spellcheck="true" g_editable="true"><div><br></div></div>
+<script>
+const ed = document.getElementById('ed');
+const ghosts = [' to hear from you', ' you soon', ' for your help', ' the meeting', ' a great weekend', ' me know'];
+let timer = null, n = 0;
+function ghost() { return ed.querySelector('.sc'); }
+function dropGhost() { const g = ghost(); if (g) g.remove(); }
+function caretAtEnd() {
+  const s = getSelection();
+  if (!s.rangeCount || !s.isCollapsed) return false;
+  const r = document.createRange(); r.selectNodeContents(ed); r.setStart(s.anchorNode, s.anchorOffset);
+  return r.toString().replace(/​/g, '').length === 0;
+}
+ed.addEventListener('keydown', e => {
+  clearTimeout(timer);
+  const g = ghost();
+  if (!g) return;
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const t = document.createTextNode(g.textContent);
+    g.replaceWith(t);
+    const s = getSelection(); s.collapse(t, t.length);
+    return;
+  }
+  if (!['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) dropGhost();
+});
+ed.addEventListener('mousedown', () => { clearTimeout(timer); dropGhost(); });
+ed.addEventListener('input', () => {
+  clearTimeout(timer);
+  const s = getSelection();
+  if (!s.rangeCount) return;
+  const node = s.anchorNode, off = s.anchorOffset;
+  const before = node.nodeType === 3 ? node.textContent.slice(0, off) : '';
+  if (!/[a-z] $/i.test(before.replace(/ /g, ' '))) return;
+  timer = setTimeout(() => {
+    if (ghost() || !caretAtEnd()) return;
+    const sel = getSelection();
+    if (!sel.rangeCount || sel.anchorNode !== node || sel.anchorOffset !== off) return;
+    const span = document.createElement('span');
+    span.className = 'sc';
+    span.contentEditable = 'false';
+    span.textContent = ghosts[n++ % ghosts.length].trimStart();
+    const r = sel.getRangeAt(0);
+    r.insertNode(span);
+    sel.collapse(node, off);   // the caret stays before the grey words
+  }, 450);
+});
+// What the user wrote: the box's text without Smart Compose's grey words.
+window.ghostWords = true;
+window.getText = () => { const c = ed.cloneNode(true); c.querySelectorAll('.sc').forEach(x => x.remove()); return c.innerText.replace(/\n$/, ''); };
+ed.focus();
+</script></body></html>
