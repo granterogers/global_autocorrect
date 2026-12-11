@@ -305,3 +305,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D253 (4.3):** "HI" at the start of a message becomes "Hi" (Shift held too long; the start of the text now counts, and the list is in the brain as Tidy.ShiftedSmallWords). 5 tests.
 - **D254 (4.6):** Enter on a line with a likely typo waits (at most Enter.LineHoldMs, 800 ms) for the line's AI fixes, so a fast new line no longer leaves them behind a line break. 10 tests.
 - **D255 (7.4):** Keys typed after Tab wait until the completion is in, so a completion that comes late (a fix being written) can't land among them. 3 Windows tests.
+- **D256 (4.1):** Gmail compose stand-in (Smart Compose grey words) in the real-typing E2E: 22/22 fixes, no damage.
