@@ -88,6 +88,7 @@ public static class Tunables
     public static readonly Tunable AiRetryAfterMs = Define("Ai.RetryAfterMs", 40, 10, 500, "D65: retry a read that lagged the keys");
     public static readonly Tunable AiMaxReadRetries = Define("Ai.MaxReadRetries", 20, 2, 100, "D65/D124: retries before the AI gives up on a field");
     public static readonly Tunable AiMaxRevisits = Define("Ai.MaxRevisitsPerSession", 20, 0, 200, "D49: looks back at earlier text per session");
+    public static readonly Tunable SessionResyncKeepsLines = Define("Session.ResyncKeepsLines", 1, 0, 1, "D257, user: after a few fast new lines \"previous lines get forgotten\": starting again from what the field shows keeps the lines the record had, not only the line being typed (0 = the line only, as before)");
     public static readonly Tunable SessionHiddenBreaks = Define("Session.HiddenBreaks", 1, 0, 1, "D213: a resync from a field that shows fewer line breaks than were typed (Firefox's rich editors join their paragraphs when read) takes only the line being typed, never the line above with it");
     public static readonly Tunable SessionUnshownAfterMs = Define("Session.UnshownAfterMs", 1200, 300, 5000, "D124: keys the field never showed are dropped from the record after this long");
     public static readonly Tunable LearnAfterMs = Define("Learn.AfterMs", 5000, 1000, 60_000, "8.5: a word is learnt once it has stood this long");

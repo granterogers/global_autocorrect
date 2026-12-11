@@ -306,3 +306,4 @@ Newest first. Each entry: date, milestone, requirement IDs completed, checks, ne
 - **D254 (4.6):** Enter on a line with a likely typo waits (at most Enter.LineHoldMs, 800 ms) for the line's AI fixes, so a fast new line no longer leaves them behind a line break. 10 tests.
 - **D255 (7.4):** Keys typed after Tab wait until the completion is in, so a completion that comes late (a fix being written) can't land among them. 3 Windows tests.
 - **D256 (4.1):** Gmail compose stand-in (Smart Compose grey words) in the real-typing E2E: 22/22 fixes, no damage.
+- **D257 (4.6.c):** Starting again from the field keeps the lines already typed, so fast new lines no longer lose the fixes still due on the lines above. 5 tests.

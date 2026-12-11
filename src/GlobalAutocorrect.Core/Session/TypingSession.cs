@@ -188,8 +188,9 @@ public sealed class TypingSession
 
     /// <summary>
     /// D42: start again from what the field shows, instead of giving up. The buffer becomes the field's current
-    /// paragraph before the caret (one paragraph: no line breaks whose caret steps could be miscounted). Pending plans
-    /// are dropped (new generation), but correcting carries on.
+    /// paragraph before the caret. D257: as many lines as the record had (it was one paragraph, for arrow keys that
+    /// miscounted line breaks; fixes on earlier lines are now placed or left, D121/D122). Pending plans move with the
+    /// text they were for (D74), and correcting carries on.
     /// </summary>
     /// <returns>
     /// False, and nothing changes, when the read is behind the keys (D61): it doesn't end with the last key typed.
@@ -205,6 +206,7 @@ public sealed class TypingSession
         if (_typed.Length > 0 && !sent && !EndsWithLastKey(f, _typed[^1])) return false;
         string para = f[(f.LastIndexOf('\n') + 1)..];
         if (HidesBreaks(f) is { } line) { if (!para.EndsWith(line, StringComparison.Ordinal)) return false; para = line; }
+        else if (!sent && Learning.Tunables.SessionResyncKeepsLines.On) para = LastLines(f, _typed.ToString().Count(c => c == '\n'));   // D257
         if (para.Length > MaxLength) para = para[^MaxLength..];
         LastCharBeforeRestart = _typed.Length > 0 ? _typed[^1] : null;
         string old = _typed.ToString();
@@ -221,6 +223,28 @@ public sealed class TypingSession
         Restarted?.Invoke(SessionBreakReason.Resync);
         Resynced?.Invoke(old, oldGeneration);
         return true;
+    }
+
+    /// <summary>
+    /// D257, user: "if I type quickly and just make new lines ... after the third or fourth one, previous lines get
+    /// forgotten about". A resync took only the line being typed, so the lines above left the record, with their pending
+    /// fixes, and nothing looked at them again. It now keeps as many lines as the record had (no more: text above that
+    /// wasn't typed in this session stays out). A fix on an earlier line is still written only where that is safe
+    /// (placed, D122; else left, D121).
+    /// </summary>
+    private static string LastLines(string f, int breaks)
+    {
+        // A field that shows fewer breaks than were typed (an editor that counts a blank line its own way) gets the line
+        // being typed only, as before: which of its lines were typed can't be told.
+        if (f.Count(c => c == '\n') < breaks) return f[(f.LastIndexOf('\n') + 1)..];
+        int at = f.Length;
+        for (int i = 0; i <= breaks; i++)
+        {
+            if (at == 0) { at = -1; break; }
+            at = f.LastIndexOf('\n', at - 1);
+            if (at < 0) break;
+        }
+        return at < 0 ? f : f[(at + 1)..];
     }
 
     /// <summary>

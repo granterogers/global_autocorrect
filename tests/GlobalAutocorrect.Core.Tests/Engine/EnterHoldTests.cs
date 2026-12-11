@@ -5,6 +5,7 @@ using Xunit;
 namespace GlobalAutocorrect.Core.Tests.Engine;
 
 /// <summary>D154 (chat: the AI's fixes arrived after Enter had sent the message): Enter waits, briefly, for the line's fixes.</summary>
+[Collection("Tunables")]
 public sealed class EnterHoldTests
 {
     private static void Send(Harness h)
@@ -154,5 +155,26 @@ public sealed class EnterHoldTests
         Assert.Equal("Did you get a chance to review my last email?", h.Text);   // written before the line break
         h.Type("\n\nThanks");
         Assert.Equal("Did you get a chance to review my last email?\n\nThanks", h.Text);
+    }
+
+    [Theory]
+    [InlineData(1, "can we meet at the office?\nI think yes\nOK sounds good\n")]
+    [InlineData(0, "can we meet at the offcie?\nI think yes\nOK sounds good\n")]
+    public void R4_6_D257_AFastNewLineAfterTheFieldChangedSomethingKeepsTheLinesAbove(int keepLines, string want)
+    {
+        // User: "if I type quickly and just make new lines ... after the third or fourth one, previous lines get forgotten
+        // about". The field changed a word on its own ("ok" -> "OK", as Edge or Word do), the record started again from
+        // what the field showed, and only the line being typed was kept: the fix on the first line was never written.
+        try
+        {
+            Core.Learning.Tunables.Apply(new Dictionary<string, double> { ["Session.ResyncKeepsLines"] = keepLines, ["Enter.LineHoldMs"] = 0 });
+            var h = new Harness(model: s => s.Replace("offcie", "office"), latencyMs: 2500);
+            h.Ed.CanPlaceCaret = true;
+            h.Ed.HostAutocorrect = w => w == "ok" ? "OK" : null;
+            h.Type("can we meet at the offcie?\nI think yes\nok sounds good\n", msPerKey: 60);
+            h.Wait(6000);
+            Assert.Equal(want, h.Text);
+        }
+        finally { Core.Learning.Tunables.Apply(null); }
     }
 }

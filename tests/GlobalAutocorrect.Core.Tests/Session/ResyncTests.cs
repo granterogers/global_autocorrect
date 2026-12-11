@@ -79,4 +79,35 @@ public class ResyncTests
         }
         finally { Core.Learning.Tunables.Apply(null); }
     }
+
+    [Fact]
+    public void R4_6_c_D257_StartingAgainKeepsTheLinesTheRecordHad()
+    {
+        // User: "if I type quickly and just make new lines ... previous lines get forgotten about". The field's own change
+        // (a capital) made the record start again, and only the last line was kept. Made-up text.
+        var s = Typed("thanks for that\nsee yuo then\nbest ");
+        Assert.True(s.Resync("thanks for that\nSee yuo then\nbest "));
+        Assert.Equal("thanks for that\nSee yuo then\nbest ", s.Typed);
+    }
+
+    [Fact]
+    public void R4_6_c_D257_LinesAboveThatWereNotTypedStayOut()
+    {
+        var s = Typed("see yuo\nbest ");
+        Assert.True(s.Resync("A quoted line\nan older one\nSee yuo\nbest "));
+        Assert.Equal("See yuo\nbest ", s.Typed);
+    }
+
+    [Fact]
+    public void R4_6_c_D257_TheBrainCanSwitchItOff()
+    {
+        try
+        {
+            Core.Learning.Tunables.Apply(new Dictionary<string, double> { ["Session.ResyncKeepsLines"] = 0 });
+            var s = Typed("thanks for that\nsee yuo then\nbest ");
+            Assert.True(s.Resync("thanks for that\nSee yuo then\nbest "));
+            Assert.Equal("best ", s.Typed);
+        }
+        finally { Core.Learning.Tunables.Apply(null); }
+    }
 }
